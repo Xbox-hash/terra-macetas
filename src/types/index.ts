@@ -18,6 +18,8 @@ export interface Product {
   slug: string;
   description: string;
   price: number;
+  /** Precio para revendedores (solo lo recibe el panel /admin). null = no se ofrece a revendedores. */
+  wholesalePrice?: number | null;
   images: string[];
   dimensions?: string;
   material?: string;
@@ -73,7 +75,7 @@ export interface Order {
   notes?: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  channel: 'whatsapp' | 'web';
+  channel: 'whatsapp' | 'web' | 'Revendedor' | string;
   createdAt: string;
   closedAt?: string;
   closedBy?: string;
@@ -147,4 +149,16 @@ export interface ClientWork {
   featured: boolean;
   sortOrder: number;
   createdAt?: string;
+}
+
+/** Cuenta de revendedor (sección /revendedores). */
+export interface Reseller {
+  id: string;
+  name: string;
+  businessName?: string | null;
+  username: string;
+  phone?: string | null;
+  city?: string | null;
+  active: boolean;
+  createdAt: string;
 }

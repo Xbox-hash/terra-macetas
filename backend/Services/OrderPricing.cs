@@ -28,9 +28,14 @@ public static class OrderPricing
 
     private static readonly Regex ColorSuffix = new(@"\(Color:\s*([^)]{1,60})\)\s*$", RegexOptions.IgnoreCase);
 
+    /// <param name="wholesale">
+    /// true = pedido de un revendedor: se usa el precio mayorista del producto (igual para todos los colores)
+    /// y los productos sin precio mayorista se rechazan.
+    /// </param>
     public static Result<PricedOrder> Calculate(
         IReadOnlyCollection<OrderItemDto>? requestedItems,
-        IReadOnlyDictionary<string, Product> productsById)
+        IReadOnlyDictionary<string, Product> productsById,
+        bool wholesale = false)
     {
         if (requestedItems is null || requestedItems.Count == 0)
             return Result<PricedOrder>.Fail("El pedido no tiene productos.");
@@ -49,8 +54,13 @@ public static class OrderPricing
             if (!productsById.TryGetValue(item.ProductId, out var product) || !product.Active)
                 return Result<PricedOrder>.Fail("Uno de los productos ya no está disponible. Actualice el carrito e intente de nuevo.");
 
-            // Precio del color elegido (si tiene uno propio); si no, el precio general del producto
-            var unitPrice = UnitPrice(product, ColorName(item.ProductName));
+            if (wholesale && product.WholesalePrice is not > 0)
+                return Result<PricedOrder>.Fail("Uno de los productos ya no está disponible para revendedores. Actualice el carrito e intente de nuevo.");
+
+            // Revendedor: precio mayorista. Tienda: precio del color elegido (si tiene uno propio) o el general.
+            var unitPrice = wholesale
+                ? product.WholesalePrice!.Value
+                : UnitPrice(product, ColorName(item.ProductName));
             var subtotal = unitPrice * item.Quantity;
             total += subtotal;
 

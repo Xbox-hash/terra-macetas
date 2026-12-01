@@ -34,6 +34,8 @@ public static class DbInitializer
         ("Products", "DetailPhotosJson", "NVARCHAR(MAX)", "TEXT"),
         ("CompanyConfigs", "HeroImagesJson", "NVARCHAR(MAX)", "TEXT"),
         ("SiteVisits", "VisitorId", "NVARCHAR(64)", "TEXT"),
+        ("Products", "WholesalePrice", "DECIMAL(18,2)", "TEXT"),
+        ("Orders", "ResellerId", "NVARCHAR(50)", "TEXT"),
     };
 
     /// <summary>
@@ -87,6 +89,51 @@ public static class DbInitializer
         catch (Exception ex)
         {
             Console.WriteLine($"[DbInitializer] Nota al verificar la tabla ClientWorks: {ex.Message}");
+        }
+
+        try
+        {
+            if (context.Database.IsSqlServer())
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    IF OBJECT_ID(N'[dbo].[Resellers]', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE [dbo].[Resellers] (
+                            [Id] NVARCHAR(450) NOT NULL PRIMARY KEY,
+                            [Name] NVARCHAR(150) NOT NULL,
+                            [BusinessName] NVARCHAR(150) NULL,
+                            [Username] NVARCHAR(150) NOT NULL,
+                            [PasswordHash] NVARCHAR(MAX) NOT NULL,
+                            [Phone] NVARCHAR(50) NULL,
+                            [City] NVARCHAR(150) NULL,
+                            [Active] BIT NOT NULL DEFAULT 1,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+                        );
+                        CREATE UNIQUE INDEX [IX_Resellers_Username] ON [dbo].[Resellers] ([Username]);
+                    END
+                ");
+            }
+            else if (context.Database.IsSqlite())
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS Resellers (
+                        Id TEXT NOT NULL PRIMARY KEY,
+                        Name TEXT NOT NULL,
+                        BusinessName TEXT NULL,
+                        Username TEXT NOT NULL,
+                        PasswordHash TEXT NOT NULL,
+                        Phone TEXT NULL,
+                        City TEXT NULL,
+                        Active INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_Resellers_Username ON Resellers (Username);
+                ");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DbInitializer] Nota al verificar la tabla Resellers: {ex.Message}");
         }
     }
 

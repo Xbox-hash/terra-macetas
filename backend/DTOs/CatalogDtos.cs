@@ -55,6 +55,8 @@ public class ProductDto
     public string Slug { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public decimal Price { get; set; }
+    /// <summary>Precio para revendedores. Solo se completa para el panel /admin; la tienda pública recibe null.</summary>
+    public decimal? WholesalePrice { get; set; }
     public List<string> Images { get; set; } = new();
     public string? Dimensions { get; set; }
     public string? Material { get; set; }
@@ -74,6 +76,8 @@ public class CreateProductDto
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public decimal Price { get; set; }
+    /// <summary>Precio para revendedores; null = no se ofrece en la sección de revendedores.</summary>
+    public decimal? WholesalePrice { get; set; }
     public List<string> Images { get; set; } = new();
     public string? Dimensions { get; set; }
     public string? Material { get; set; }
@@ -92,6 +96,8 @@ public class UpdateProductDto
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public decimal Price { get; set; }
+    /// <summary>Precio para revendedores; null = no se ofrece en la sección de revendedores.</summary>
+    public decimal? WholesalePrice { get; set; }
     public List<string> Images { get; set; } = new();
     public string? Dimensions { get; set; }
     public string? Material { get; set; }

@@ -51,6 +51,8 @@ export const ProductsAdminPage: React.FC = () => {
     lineId: '',
     description: '',
     price: 0,
+    /** 0 = vacío: el producto no se ofrece a revendedores */
+    wholesalePrice: 0,
     images: [] as string[],
     dimensions: '',
     material: '',
@@ -183,6 +185,7 @@ export const ProductsAdminPage: React.FC = () => {
       description: '',
       // Todo vacío: los ejemplos se ven como placeholder y no hay que borrarlos para escribir
       price: 0,
+      wholesalePrice: 0,
       images: [],
       dimensions: '',
       material: '',
@@ -206,6 +209,7 @@ export const ProductsAdminPage: React.FC = () => {
       lineId: prod.lineId,
       description: prod.description,
       price: prod.price,
+      wholesalePrice: prod.wholesalePrice ?? 0,
       images: prod.images || [],
       dimensions: prod.dimensions || '',
       material: prod.material || '',
@@ -233,6 +237,7 @@ export const ProductsAdminPage: React.FC = () => {
           manufacturingTime: full.manufacturingTime || prev.manufacturingTime,
           instagramUrl: full.instagramUrl || prev.instagramUrl,
           detailPhotos: full.detailPhotos || prev.detailPhotos,
+          wholesalePrice: full.wholesalePrice ?? prev.wholesalePrice,
         }));
       }
     } catch {}
@@ -254,6 +259,8 @@ export const ProductsAdminPage: React.FC = () => {
         lineId: formData.lineId,
         description: formData.description,
         price: Number(formData.price),
+        // Vacío = no se ofrece a revendedores
+        wholesalePrice: formData.wholesalePrice > 0 ? Number(formData.wholesalePrice) : null,
         images: formData.images.length > 0 ? formData.images : ['https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=1000&q=80'],
         dimensions: formData.dimensions,
         material: formData.material,
@@ -418,6 +425,20 @@ export const ProductsAdminPage: React.FC = () => {
                       placeholder="Ej: 50000"
                       value={formData.price || ''}
                       onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
+                    />
+                  </div>
+
+                  <div>
+                    <FormInput
+                      id="product-wholesale-price"
+                      label="Precio mayorista (Guaraníes ₲)"
+                      helperText="Opcional. Lo ven solo los revendedores con cuenta, igual para todos los colores. Vacío = este producto no aparece en su catálogo."
+                      type="number"
+                      min={1000}
+                      step={1000}
+                      placeholder="Ej: 35000"
+                      value={formData.wholesalePrice || ''}
+                      onChange={(e) => setFormData({ ...formData, wholesalePrice: Number(e.target.value) })}
                     />
                   </div>
 
@@ -1189,6 +1210,11 @@ export const ProductsAdminPage: React.FC = () => {
                             formatPrice(r.min)
                           );
                         })()}
+                        {!!product.wholesalePrice && (
+                          <span className="block text-[11px] font-semibold text-[#5E725F]" title="Precio para revendedores">
+                            Mayorista: {formatPrice(product.wholesalePrice)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         <StatusBadge active={product.active} />

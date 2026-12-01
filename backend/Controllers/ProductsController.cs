@@ -56,7 +56,7 @@ public class ProductsController : ControllerBase
             .ThenByDescending(p => p.CreatedAt)
             .ToListAsync();
 
-        var dtos = products.Select(p => MapToDto(p, isList: true));
+        var dtos = products.Select(p => MapToDto(p, isList: true, includeWholesale: IsAdmin));
         return Ok(dtos);
     }
 
@@ -67,7 +67,7 @@ public class ProductsController : ControllerBase
         var product = await _context.Products.AsNoTracking().Include(p => p.Line).FirstOrDefaultAsync(p => p.Id == id);
         if (product == null) return NotFound(new { message = "Producto no encontrado" });
 
-        return Ok(MapToDto(product));
+        return Ok(MapToDto(product, includeWholesale: IsAdmin));
     }
 
     [AllowAnonymous] // público: lo usa la tienda
@@ -97,6 +97,9 @@ public class ProductsController : ControllerBase
         var colorPriceError = ValidateColorPrices(dto.Colors);
         if (colorPriceError != null) return BadRequest(new { message = colorPriceError });
 
+        var wholesaleError = ValidateWholesalePrice(dto.WholesalePrice);
+        if (wholesaleError != null) return BadRequest(new { message = wholesaleError });
+
         var line = await _context.ProductLines.FindAsync(dto.LineId);
         if (line == null)
         {
@@ -116,6 +119,7 @@ public class ProductsController : ControllerBase
             Slug = dto.Name.Trim().ToLower().Replace(" ", "-"),
             Description = dto.Description?.Trim() ?? string.Empty,
             Price = dto.Price,
+            WholesalePrice = dto.WholesalePrice,
             ImagesJson = JsonSerializer.Serialize(dto.Images ?? new List<string>()),
             Dimensions = dto.Dimensions?.Trim(),
             Material = dto.Material?.Trim(),
@@ -134,7 +138,7 @@ public class ProductsController : ControllerBase
 
         product.Line = line;
 
-        return CreatedAtAction(nameof(GetById), new { id = product.Id }, MapToDto(product));
+        return CreatedAtAction(nameof(GetById), new { id = product.Id }, MapToDto(product, includeWholesale: true));
     }
 
     [HttpPut("{id}")]
@@ -148,6 +152,9 @@ public class ProductsController : ControllerBase
             return BadRequest(new { message = InstagramUrlError });
         }
 
+        var wholesaleError = ValidateWholesalePrice(dto.WholesalePrice);
+        if (wholesaleError != null) return BadRequest(new { message = wholesaleError });
+
         if (product.LineId != dto.LineId)
         {
             var lineExists = await _context.ProductLines.AnyAsync(l => l.Id == dto.LineId);
@@ -159,6 +166,7 @@ public class ProductsController : ControllerBase
         product.Slug = dto.Name.Trim().ToLower().Replace(" ", "-");
         product.Description = dto.Description?.Trim() ?? string.Empty;
         product.Price = dto.Price;
+        product.WholesalePrice = dto.WholesalePrice;
         product.ImagesJson = JsonSerializer.Serialize(dto.Images ?? new List<string>());
         product.Dimensions = dto.Dimensions?.Trim();
         product.Material = dto.Material?.Trim();
@@ -177,7 +185,7 @@ public class ProductsController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        return Ok(MapToDto(product));
+        return Ok(MapToDto(product, includeWholesale: true));
     }
 
     [HttpPatch("{id}/toggle-active")]
@@ -189,7 +197,7 @@ public class ProductsController : ControllerBase
         product.Active = !product.Active;
         await _context.SaveChangesAsync();
 
-        return Ok(MapToDto(product));
+        return Ok(MapToDto(product, includeWholesale: true));
     }
 
     [HttpDelete("{id}")]
@@ -251,6 +259,18 @@ public class ProductsController : ControllerBase
             .ToList();
     }
 
+    /// <summary>
+    /// Solo el panel /admin (esquema por defecto) ve el precio mayorista.
+    /// Los visitantes de la tienda no tienen token y un token de revendedor no se valida acá.
+    /// </summary>
+    private bool IsAdmin => User.Identity?.IsAuthenticated == true;
+
+    /// <summary>Precio mayorista: opcional (vacío = no se ofrece a revendedores), pero si se carga tiene que ser mayor que cero.</summary>
+    public static string? ValidateWholesalePrice(decimal? wholesalePrice) =>
+        wholesalePrice is <= 0
+            ? "El precio mayorista tiene que ser mayor que cero (o dejalo vacío si el producto no se ofrece a revendedores)."
+            : null;
+
     /// <summary>Precio por color: opcional, pero si se carga tiene que ser mayor que cero.</summary>
     private static string? ValidateColorPrices(IEnumerable<ProductColorDto>? colors)
     {
@@ -258,7 +278,7 @@ public class ProductsController : ControllerBase
         return invalid == null ? null : $"El precio del color \"{invalid.Name}\" tiene que ser mayor que cero (o dejalo vacío para usar el precio general).";
     }
 
-    private static ProductDto MapToDto(Product product, bool isList = false)
+    internal static ProductDto MapToDto(Product product, bool isList = false, bool includeWholesale = false)
     {
         List<string> imagesList;
         try
@@ -316,6 +336,7 @@ public class ProductsController : ControllerBase
             Slug = product.Slug,
             Description = product.Description,
             Price = product.Price,
+            WholesalePrice = includeWholesale ? product.WholesalePrice : null,
             Images = imagesList,
             Dimensions = product.Dimensions,
             Material = product.Material,

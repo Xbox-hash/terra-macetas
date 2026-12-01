@@ -27,6 +27,13 @@ public class Product
     [Column(TypeName = "decimal(18,2)")]
     public decimal Price { get; set; }
 
+    /// <summary>
+    /// Precio para revendedores. null = el producto no se ofrece en la sección de revendedores.
+    /// Nunca se muestra en la tienda pública.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? WholesalePrice { get; set; }
+
     // Stored as JSON string or delimited list in SQLite
     public string ImagesJson { get; set; } = "[]";
 
