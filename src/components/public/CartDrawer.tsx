@@ -199,14 +199,19 @@ export const CartDrawer: React.FC = () => {
                   </Button>
 
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <Link
-                      to="/carrito"
-                      onClick={closeCartDrawer}
-                      className="inline-flex items-center gap-1 text-[#2D3A2F] hover:text-[#4A5D4E] group"
-                    >
-                      Ver carrito completo
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
+                    {/* El carrito completo es de la tienda pública: los revendedores no lo ven */}
+                    {channel === 'store' ? (
+                      <Link
+                        to="/carrito"
+                        onClick={closeCartDrawer}
+                        className="inline-flex items-center gap-1 text-[#2D3A2F] hover:text-[#4A5D4E] group"
+                      >
+                        Ver carrito completo
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       onClick={clearCart}
