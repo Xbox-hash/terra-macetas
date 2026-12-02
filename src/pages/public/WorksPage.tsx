@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Camera, ChevronLeft, ChevronRight, MapPin, X } from 'lucide-react';
 import { ClientWork } from '../../types';
 import { workService, workTitle } from '../../services/workService';
-import { usePrefersReducedMotion } from '../../hooks/useSlideshow';
 import { posicionFoco } from '../../utils/encuadre';
 
 const CACHE_KEY = 'terra_cached_works';
@@ -16,40 +15,111 @@ const getCached = (): ClientWork[] => {
   return [];
 };
 
-// Tamaños del mosaico: se repiten en este orden para que la grilla quede armada
-const TILE_CLASSES = [
-  'row-span-2',
-  'sm:col-span-2 row-span-2',
-  '',
-  'row-span-2',
-  '',
-  'sm:col-span-2',
-  'row-span-2',
-  '',
-];
+/** Destacados primero, después el orden del admin y los más nuevos. */
+const ordenar = (lista: ClientWork[]) =>
+  [...lista]
+    .filter((w) => w.images?.length)
+    .sort(
+      (a, b) =>
+        Number(!!b.featured) - Number(!!a.featured) ||
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+    );
 
-interface Opened {
+/** Cuántas miniaturas se ven debajo de la foto principal. */
+const MINIATURAS = 3;
+
+interface Abierto {
   work: ClientWork;
   image: number;
-  from: HTMLElement;
 }
 
-const OPEN_EASE = 'cubic-bezier(.2,.8,.2,1)';
+const Foto: React.FC<{ src: string; label: string; onClick: () => void; className: string; children?: React.ReactNode }> = ({
+  src,
+  label,
+  onClick,
+  className,
+  children,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`group/foto relative block w-full overflow-hidden rounded-2xl bg-[#EBE5DA] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D3A2F] focus-visible:ring-offset-2 ${className}`}
+    aria-label={label}
+  >
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      style={posicionFoco(src)}
+      className="absolute inset-0 w-full h-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.2,.8,.2,1)] group-hover/foto:scale-[1.05]"
+    />
+    {children}
+  </button>
+);
+
+/**
+ * Fotos de un trabajo, siempre con el mismo alto:
+ * una sola → grande; dos → lado a lado; tres o más → una grande y miniaturas (la última dice cuántas faltan).
+ */
+const Collage: React.FC<{ work: ClientWork; titulo: string; onOpen: (image: number) => void }> = ({ work, titulo, onOpen }) => {
+  const fotos = work.images;
+  const label = (i: number) => `Ver foto ${i + 1} de ${fotos.length} de ${titulo}`;
+
+  if (fotos.length === 1) {
+    return <Foto src={fotos[0]} label={label(0)} onClick={() => onOpen(0)} className="aspect-4/3" />;
+  }
+
+  if (fotos.length === 2) {
+    return (
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {fotos.map((src, i) => (
+          <Foto key={src} src={src} label={label(i)} onClick={() => onOpen(i)} className="aspect-3/4" />
+        ))}
+      </div>
+    );
+  }
+
+  const miniaturas = fotos.slice(1, 1 + MINIATURAS);
+  const ocultas = fotos.length - 1 - miniaturas.length;
+  return (
+    <div className={`grid gap-2 sm:gap-3 ${miniaturas.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <Foto src={fotos[0]} label={label(0)} onClick={() => onOpen(0)} className="col-span-full aspect-16/10" />
+      {miniaturas.map((src, i) => {
+        const ultima = i === miniaturas.length - 1 && ocultas > 0;
+        return (
+          <Foto
+            key={src}
+            src={src}
+            label={ultima ? `Ver las ${fotos.length} fotos de ${titulo}` : label(i + 1)}
+            onClick={() => onOpen(i + 1)}
+            className={miniaturas.length === 2 ? 'aspect-16/10' : 'aspect-4/3'}
+          >
+            {ultima && (
+              <span className="absolute inset-0 bg-[#1A221B]/55 group-hover/foto:bg-[#1A221B]/65 transition-colors text-white flex flex-col items-center justify-center">
+                <span className="font-serif text-2xl sm:text-3xl leading-none">+{ocultas + 1}</span>
+                <span className="text-[10px] uppercase tracking-widest mt-1 opacity-80">fotos</span>
+              </span>
+            )}
+          </Foto>
+        );
+      })}
+    </div>
+  );
+};
 
 export const WorksPage: React.FC = () => {
-  const [works, setWorks] = useState<ClientWork[]>(getCached);
+  const [works, setWorks] = useState<ClientWork[]>(() => ordenar(getCached()));
   const [loading, setLoading] = useState(() => getCached().length === 0);
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [closing, setClosing] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const photoRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
+  const [abierto, setAbierto] = useState<Abierto | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const reducedMotion = usePrefersReducedMotion();
+  const tiraRef = useRef<HTMLDivElement>(null);
+  const estaAbierto = !!abierto;
 
   useEffect(() => {
     workService.getAll().then((list) => {
-      setWorks(list);
+      setWorks(ordenar(list));
       setLoading(false);
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(list));
@@ -57,69 +127,20 @@ export const WorksPage: React.FC = () => {
     });
   }, []);
 
-  /** Transformación que lleva la tarjeta ampliada al lugar y tamaño de la foto del mosaico. */
-  const tileTransform = (from: HTMLElement) => {
-    const card = cardRef.current!.getBoundingClientRect();
-    const photo = photoRef.current!.getBoundingClientRect();
-    const tile = from.getBoundingClientRect();
-    return `translate(${tile.left - card.left}px, ${tile.top - card.top}px) scale(${tile.width / card.width}, ${tile.height / photo.height})`;
-  };
+  const cerrar = useCallback(() => setAbierto(null), []);
 
-  // Al abrir: la foto crece desde su lugar en el mosaico
-  useLayoutEffect(() => {
-    if (!opened || closing || !cardRef.current || !photoRef.current) return;
-    closeBtnRef.current?.focus({ preventScroll: true });
-    if (reducedMotion || typeof cardRef.current.animate !== 'function') return;
-    opened.from.style.visibility = 'hidden';
-    cardRef.current.animate([{ transform: tileTransform(opened.from), borderRadius: '12px' }, { transform: 'none', borderRadius: '24px' }], {
-      duration: 700,
-      easing: OPEN_EASE,
-    });
-    textRef.current?.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], {
-      duration: 450,
-      delay: 420,
-      easing: 'ease-out',
-      fill: 'backwards',
-    });
-    // Solo al abrir un trabajo distinto
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened?.work.id]);
-
-  const close = useCallback(() => {
-    if (!opened || closing) return;
-    const finish = () => {
-      opened.from.style.visibility = '';
-      opened.from.focus({ preventScroll: true });
-      setOpened(null);
-      setClosing(false);
-    };
-    if (reducedMotion || !cardRef.current || typeof cardRef.current.animate !== 'function') {
-      finish();
-      return;
-    }
-    setClosing(true);
-    textRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
-    cardRef.current.animate([{ transform: 'none', borderRadius: '24px' }, { transform: tileTransform(opened.from), borderRadius: '12px' }], {
-      duration: 520,
-      easing: 'cubic-bezier(.4,0,.2,1)',
-      fill: 'forwards',
-    }).onfinish = finish;
-  }, [opened, closing, reducedMotion]);
-
-  const showImage = useCallback(
-    (delta: number) => {
-      setOpened((o) => (o ? { ...o, image: (o.image + delta + o.work.images.length) % o.work.images.length } : o));
-    },
-    []
-  );
+  const mover = useCallback((delta: number) => {
+    setAbierto((o) => (o ? { ...o, image: (o.image + delta + o.work.images.length) % o.work.images.length } : o));
+  }, []);
 
   // Teclado y bloqueo del scroll de fondo mientras está abierta
   useEffect(() => {
-    if (!opened) return;
+    if (!estaAbierto) return;
+    closeBtnRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowRight') showImage(1);
-      if (e.key === 'ArrowLeft') showImage(-1);
+      if (e.key === 'Escape') cerrar();
+      if (e.key === 'ArrowRight') mover(1);
+      if (e.key === 'ArrowLeft') mover(-1);
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -128,18 +149,25 @@ export const WorksPage: React.FC = () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [opened, close, showImage]);
+  }, [estaAbierto, cerrar, mover]);
 
-  const current = opened ? workTitle(opened.work) : null;
+  // La miniatura de la foto actual queda a la vista en la tira
+  useEffect(() => {
+    tiraRef.current
+      ?.querySelector<HTMLElement>(`[data-foto="${abierto?.image}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [abierto?.image]);
+
+  const actual = abierto ? workTitle(abierto.work) : null;
 
   return (
-    <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 sm:py-14 space-y-10">
+    <div className="max-w-7xl 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 sm:py-14 space-y-12 sm:space-y-16">
       <div className="border-b border-[#E8E2D6] pb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-[#5E725F] block mb-2">Portafolio</span>
           <h1 className="font-serif text-3xl sm:text-5xl font-medium text-[#222A21] mb-3">Trabajos realizados</h1>
           <p className="text-sm sm:text-base text-[#657363] max-w-2xl">
-            Proyectos realizados para casas, negocios y oficinas. Tocá una foto para verla en detalle.
+            Proyectos realizados para casas, negocios y oficinas. Tocá una foto para verla en grande.
           </p>
         </div>
         <Link to="/catalogo" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2D3A2F] hover:text-[#4A5D4E] shrink-0">
@@ -148,9 +176,16 @@ export const WorksPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 auto-rows-[140px] sm:auto-rows-[180px] gap-3 sm:gap-4">
-          {TILE_CLASSES.map((c, i) => (
-            <div key={i} className={`animate-pulse bg-[#EBE5DA] rounded-xl ${c}`} />
+        <div className="space-y-16">
+          {[0, 1].map((i) => (
+            <div key={i} className="grid lg:grid-cols-12 gap-6 lg:gap-12">
+              <div className="lg:col-span-7 animate-pulse bg-[#EBE5DA] rounded-2xl aspect-4/3" />
+              <div className="lg:col-span-5 space-y-3">
+                <div className="animate-pulse bg-[#EBE5DA] rounded h-4 w-32" />
+                <div className="animate-pulse bg-[#EBE5DA] rounded h-8 w-56" />
+                <div className="animate-pulse bg-[#EBE5DA] rounded h-20" />
+              </div>
+            </div>
           ))}
         </div>
       ) : works.length === 0 ? (
@@ -162,116 +197,146 @@ export const WorksPage: React.FC = () => {
           <p className="text-xs text-[#6F7B6D] leading-relaxed">Mientras tanto, mirá todas las piezas disponibles en el catálogo.</p>
         </div>
       ) : (
-        <div className="group/mosaic grid grid-cols-2 sm:grid-cols-4 auto-rows-[140px] sm:auto-rows-[180px] gap-3 sm:gap-4 grid-flow-dense">
+        <div className="space-y-16 sm:space-y-24">
           {works.map((w, i) => {
             const t = workTitle(w);
+            const invertido = i % 2 === 1;
             return (
-              <button
+              <article
                 key={w.id}
-                type="button"
-                onClick={(e) => setOpened({ work: w, image: 0, from: e.currentTarget })}
-                className={`group relative overflow-hidden rounded-xl bg-[#EBE5DA] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D3A2F] focus-visible:ring-offset-2 transition-[filter] duration-500 group-hover/mosaic:[&:not(:hover)]:brightness-[.85] ${TILE_CLASSES[i % TILE_CLASSES.length]}`}
-                aria-label={`Ver trabajo: ${t.title}`}
+                className="grid lg:grid-cols-12 gap-6 lg:gap-12 lg:items-center animate-fade-in-up"
+                style={{ animationDelay: `${Math.min(i, 4) * 80}ms` }}
               >
-                <img
-                  src={w.images[0]}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  style={posicionFoco(w.images[0])}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(.2,.8,.2,1)] group-hover:scale-[1.08] group-focus-visible:scale-[1.08]"
-                />
-                <span className="absolute inset-0 bg-gradient-to-t from-[#1A221B]/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-500" />
-                <span className="absolute left-3 right-3 bottom-3 text-white translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 transition-all duration-500">
-                  <span className="block text-[9px] uppercase tracking-widest opacity-80">{t.eyebrow}</span>
-                  <span className="block font-serif text-base sm:text-lg font-semibold leading-tight">{t.title}</span>
-                </span>
-                {w.images.length > 1 && (
-                  <span className="absolute top-2.5 right-2.5 bg-black/55 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <Camera className="w-3 h-3" /> {w.images.length}
-                  </span>
-                )}
-              </button>
+                <div className={`lg:col-span-7 ${invertido ? 'lg:order-2' : ''}`}>
+                  <Collage work={w} titulo={t.title} onOpen={(image) => setAbierto({ work: w, image })} />
+                </div>
+
+                <div className={`lg:col-span-5 space-y-4 ${invertido ? 'lg:order-1' : ''}`}>
+                  <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-widest text-[#7D8B7A]">
+                    <span>{String(i + 1).padStart(2, '0')}</span>
+                    <span className="h-px w-8 bg-[#CFC7B8]" />
+                    <span>{t.eyebrow}</span>
+                  </div>
+                  <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#222A21] leading-tight">{t.title}</h2>
+                  {w.city && w.showClientName && w.clientName && (
+                    <p className="text-xs text-[#6F7B6D] inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5" /> {w.city}
+                    </p>
+                  )}
+                  {w.description && (
+                    <p className="text-sm sm:text-[15px] text-[#4A5748] leading-relaxed whitespace-pre-line">{w.description}</p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAbierto({ work: w, image: 0 })}
+                      className="inline-flex items-center gap-2 bg-[#2D3A2F] text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-[#3E4E40] cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      {w.images.length === 1 ? 'Ver la foto' : `Ver las ${w.images.length} fotos`}
+                    </button>
+                    {w.productId && w.productName && (
+                      <Link
+                        to={`/producto/${w.productId}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2D3A2F] hover:text-[#4A5D4E]"
+                      >
+                        {w.productName} <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* Foto ampliada */}
-      {opened && current && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" aria-label={current.title}>
-          <div
-            className={`absolute inset-0 bg-[#121612]/85 backdrop-blur-sm transition-opacity duration-500 ${closing ? 'opacity-0' : 'opacity-100 animate-fade-in'}`}
-            onClick={close}
-          />
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={close}
-            className="absolute top-4 right-4 z-[2] p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-            aria-label="Cerrar"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          <div ref={cardRef} className="relative z-[1] w-full max-w-4xl bg-[#FAF8F5] rounded-3xl overflow-hidden shadow-2xl origin-top-left">
-            <div ref={photoRef} className="relative aspect-4/3 sm:aspect-16/10 bg-[#1A221B]">
-              {opened.work.images.map((src, i) => (
-                <img
-                  key={src}
-                  src={src}
-                  alt={i === opened.image ? current.title : ''}
-                  style={posicionFoco(src)}
-                  className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${i === opened.image ? 'opacity-100' : 'opacity-0'}`}
-                />
-              ))}
-              {opened.work.images.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => showImage(-1)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 text-[#2D3A2F] shadow-md hover:bg-white cursor-pointer"
-                    aria-label="Foto anterior"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => showImage(1)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/85 text-[#2D3A2F] shadow-md hover:bg-white cursor-pointer"
-                    aria-label="Foto siguiente"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                  <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
-                    {opened.work.images.map((_, i) => (
-                      <span key={i} className={`h-1 rounded-full transition-all duration-500 ${i === opened.image ? 'w-5 bg-white' : 'w-1.5 bg-white/55'}`} />
-                    ))}
-                  </div>
-                </>
-              )}
+      {/* Galería del trabajo */}
+      {abierto && actual && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-[#121612]/95 backdrop-blur-sm animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label={actual.title}
+        >
+          <div className="flex items-center justify-between gap-4 px-4 sm:px-6 py-3 text-white">
+            <div className="min-w-0">
+              <span className="block text-[10px] uppercase tracking-widest text-white/60">{actual.eyebrow}</span>
+              <span className="block font-serif text-lg sm:text-xl font-semibold truncate">{actual.title}</span>
             </div>
-            <div ref={textRef} className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-[#7D8B7A]">{current.eyebrow}</span>
-                <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#222A21] leading-tight">{current.title}</h2>
-                {opened.work.city && opened.work.clientName && (
-                  <p className="text-xs text-[#6F7B6D] inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> {opened.work.city}
-                  </p>
-                )}
-                {opened.work.description && <p className="text-sm text-[#4A5748] leading-relaxed max-w-xl">{opened.work.description}</p>}
-              </div>
-              {opened.work.productId && opened.work.productName && (
-                <Link
-                  to={`/producto/${opened.work.productId}`}
-                  className="shrink-0 inline-flex items-center gap-1.5 bg-[#2D3A2F] text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-[#3E4E40]"
-                >
-                  {opened.work.productName} <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              )}
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="text-xs tabular-nums text-white/70">
+                {abierto.image + 1} / {abierto.work.images.length}
+              </span>
+              <button
+                ref={closeBtnRef}
+                type="button"
+                onClick={cerrar}
+                className="p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
           </div>
+
+          {/* Foto completa, sin recortar */}
+          <div className="relative flex-1 min-h-0 flex items-center justify-center px-2 sm:px-16" onClick={cerrar}>
+            <img
+              key={abierto.work.images[abierto.image]}
+              src={abierto.work.images[abierto.image]}
+              alt={`${actual.title}, foto ${abierto.image + 1}`}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl animate-fade-in"
+            />
+            {abierto.work.images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    mover(-1);
+                  }}
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/85 text-[#2D3A2F] shadow-md hover:bg-white cursor-pointer"
+                  aria-label="Foto anterior"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    mover(1);
+                  }}
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/85 text-[#2D3A2F] shadow-md hover:bg-white cursor-pointer"
+                  aria-label="Foto siguiente"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Todas las fotos del trabajo */}
+          {abierto.work.images.length > 1 && (
+            <div ref={tiraRef} className="flex gap-2 overflow-x-auto scrollbar-none px-4 sm:px-6 py-3 sm:justify-center">
+              {abierto.work.images.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  data-foto={i}
+                  onClick={() => setAbierto({ ...abierto, image: i })}
+                  aria-label={`Foto ${i + 1}`}
+                  aria-current={i === abierto.image}
+                  className={`relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-lg overflow-hidden cursor-pointer transition-opacity ${
+                    i === abierto.image ? 'ring-2 ring-white opacity-100' : 'opacity-50 hover:opacity-80'
+                  }`}
+                >
+                  <img src={src} alt="" loading="lazy" style={posicionFoco(src)} className="absolute inset-0 w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

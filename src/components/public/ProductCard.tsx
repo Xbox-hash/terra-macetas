@@ -8,6 +8,7 @@ import { ImageStack } from '../common/ImageStack';
 import { useSlideshow } from '../../hooks/useSlideshow';
 import { QuickView } from './QuickView';
 import { precioDeColor, rangoPrecios } from '../../utils/precios';
+import { useColorTextures } from '../../hooks/useColorTextures';
 
 interface ProductCardProps {
   product: Product;
@@ -31,6 +32,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   openCartAfterAdd = true,
 }) => {
   const [quickOpen, setQuickOpen] = useState(false);
+  const texturas = useColorTextures();
 
   const slides = useMemo(() => {
     const s = buildProductSlides(product);
@@ -158,11 +160,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   aria-label={`Ver en ${c.name}`}
                   onMouseEnter={() => showColor(c.id)}
                   onClick={() => showColor(c.id)}
-                  className={`w-3.5 h-3.5 rounded-full cursor-pointer transition-transform hover:scale-125 ${
+                  className={`relative w-4 h-4 rounded-full overflow-hidden cursor-pointer transition-transform hover:scale-125 ${
                     activeSlide.color?.id === c.id ? 'ring-2 ring-[#2D3A2F] ring-offset-1 ring-offset-[#FAF8F5]' : 'ring-1 ring-black/15'
                   }`}
                   style={{ backgroundColor: c.hex }}
-                />
+                >
+                  {texturas.get(c.id) && (
+                    <img src={texturas.get(c.id)} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover scale-110" />
+                  )}
+                </button>
               ))}
               {colors.length > MAX_SWATCHES && (
                 <span className="text-[10px] font-semibold text-[#7D8B7A]">+{colors.length - MAX_SWATCHES}</span>
