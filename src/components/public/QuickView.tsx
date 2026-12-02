@@ -28,7 +28,7 @@ const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1485955900006-10f4d324
  * Panel lateral en computadora y hoja que sube desde abajo en el celular.
  */
 export const QuickView: React.FC<QuickViewProps> = ({ product, lineName, initialColorId, onClose, openCartAfterAdd = true }) => {
-  const { addToCart, openCartDrawer } = useCart();
+  const { addToCart, openCartDrawer, channel } = useCart();
   const { showToast } = useToast();
   const colors = product.colors ?? [];
   const [color, setColor] = useState<ProductColor | null>(
@@ -156,13 +156,15 @@ export const QuickView: React.FC<QuickViewProps> = ({ product, lineName, initial
             </button>
           </div>
 
-          <Link
-            to={`/producto/${product.id}`}
-            onClick={onClose}
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#2D3A2F] hover:underline"
-          >
-            Ver ficha completa <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          {channel === 'store' && (
+            <Link
+              to={`/producto/${product.id}`}
+              onClick={onClose}
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#2D3A2F] hover:underline"
+            >
+              Ver ficha completa <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </div>
       </div>
     </div>,

@@ -8,6 +8,8 @@ import { ProductCard } from '../../components/public/ProductCard';
 import { OrderBar } from '../../components/public/OrderBar';
 import { LineTabs, splitLineName } from '../../components/public/LineTabs';
 import { precioMinimo } from '../../utils/precios';
+import { resellerService, ResellerSessionError } from '../../services/resellerService';
+import { useReseller } from '../../contexts/ResellerContext';
 
 const getCachedLines = (): ProductLine[] => {
   try {
@@ -17,9 +19,13 @@ const getCachedLines = (): ProductLine[] => {
   return [];
 };
 
-const getCachedProducts = (): Product[] => {
+// Revendedores usa otra caché: sus precios son los mayoristas
+const productsCacheKey = (mode: CatalogMode) =>
+  mode === 'reseller' ? 'terra_cached_reseller_products' : 'terra_cached_active_products';
+
+const getCachedProducts = (mode: CatalogMode): Product[] => {
   try {
-    const cached = localStorage.getItem('terra_cached_active_products');
+    const cached = localStorage.getItem(productsCacheKey(mode));
     if (cached) return JSON.parse(cached);
   } catch {}
   return [];
@@ -27,14 +33,19 @@ const getCachedProducts = (): Product[] => {
 
 type SortBy = 'featured' | 'price-asc' | 'price-desc' | 'name';
 
-export const CatalogPage: React.FC = () => {
+/** 'store' = tienda pública; 'reseller' = sección de revendedores (precio mayorista). */
+export type CatalogMode = 'store' | 'reseller';
+
+export const CatalogPage: React.FC<{ mode?: CatalogMode }> = ({ mode = 'store' }) => {
+  const isReseller = mode === 'reseller';
+  const { sessionEnded } = useReseller();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedLineParam = searchParams.get('linea') || 'todas';
   const selectedColorParam = searchParams.get('color') || '';
 
-  const [products, setProducts] = useState<Product[]>(getCachedProducts);
+  const [products, setProducts] = useState<Product[]>(() => getCachedProducts(mode));
   const [lines, setLines] = useState<ProductLine[]>(getCachedLines);
-  const [loading, setLoading] = useState(() => getCachedProducts().length === 0);
+  const [loading, setLoading] = useState(() => getCachedProducts(mode).length === 0);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortBy>('featured');
@@ -43,7 +54,10 @@ export const CatalogPage: React.FC = () => {
     let isMounted = true;
     async function loadData() {
       try {
-        const [linesRes, prodsRes] = await Promise.allSettled([lineService.getActive(), productService.getActive()]);
+        const [linesRes, prodsRes] = await Promise.allSettled([
+          lineService.getActive(),
+          isReseller ? resellerService.getProducts() : productService.getActive(),
+        ]);
         if (isMounted) {
           if (linesRes.status === 'fulfilled') {
             const val = linesRes.value || [];
@@ -56,8 +70,14 @@ export const CatalogPage: React.FC = () => {
             const val = prodsRes.value || [];
             setProducts(val);
             try {
-              localStorage.setItem('terra_cached_active_products', JSON.stringify(val));
+              localStorage.setItem(productsCacheKey(mode), JSON.stringify(val));
             } catch {}
+          } else if (prodsRes.reason instanceof ResellerSessionError) {
+            // Sesión vencida o cuenta desactivada: vuelve al ingreso
+            try {
+              localStorage.removeItem(productsCacheKey(mode));
+            } catch {}
+            sessionEnded();
           }
         }
       } finally {
@@ -68,7 +88,7 @@ export const CatalogPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isReseller, mode, sessionEnded]);
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(searchParams);
@@ -138,8 +158,10 @@ export const CatalogPage: React.FC = () => {
   }, [baseProducts, selectedColorParam, sortBy]);
 
   const linesWithProducts = useMemo(() => {
+    // Revendedores: solo las líneas que tienen piezas con precio mayorista
+    if (isReseller) return lines.filter((line) => products.some((p) => p.lineId === line.id));
     return lines.filter((line) => (line.productsCount ?? 0) > 0 || products.some((p) => p.lineId === line.id && p.active));
-  }, [lines, products]);
+  }, [lines, products, isReseller]);
 
   const activeLineObj = linesWithProducts.find((l) => l.id === selectedLineParam);
   const activeColorObj = availableColors.find((c) => c.id === selectedColorParam);
@@ -174,10 +196,10 @@ export const CatalogPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div key={selectedLineParam} className="animate-fade-in-up">
           <span className="text-xs font-bold uppercase tracking-widest text-[#5E725F] block mb-2">
-            {activeLineName?.subtitle || 'Colección disponible'}
+            {activeLineName?.subtitle || (isReseller ? 'Precios para revendedores' : 'Colección disponible')}
           </span>
           <h1 className="font-serif text-4xl sm:text-6xl font-medium text-[#222A21] leading-none">
-            {activeLineName ? activeLineName.title : 'Catálogo'}
+            {activeLineName ? activeLineName.title : isReseller ? 'Catálogo mayorista' : 'Catálogo'}
           </h1>
           {activeLineObj?.description && <p className="text-sm sm:text-base text-[#657363] max-w-2xl mt-3">{activeLineObj.description}</p>}
         </div>

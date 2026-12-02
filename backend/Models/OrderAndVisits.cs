@@ -31,6 +31,10 @@ public class Order
     [MaxLength(50)]
     public string Channel { get; set; } = "WhatsApp";
 
+    /// <summary>Revendedor que hizo el pedido (null = pedido de la tienda pública).</summary>
+    [MaxLength(50)]
+    public string? ResellerId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime? ClosedAt { get; set; }

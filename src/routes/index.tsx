@@ -2,6 +2,7 @@ import React from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { PublicLayout } from '../layouts/PublicLayout';
 import { AdminLayout } from '../layouts/AdminLayout';
+import { ResellerLayout } from '../layouts/ResellerLayout';
 
 // Public Pages
 import { HomePage } from '../pages/public/HomePage';
@@ -10,6 +11,10 @@ import { ProductDetailPage } from '../pages/public/ProductDetailPage';
 import { CartPage } from '../pages/public/CartPage';
 import { ContactPage } from '../pages/public/ContactPage';
 import { WorksPage } from '../pages/public/WorksPage';
+
+// Revendedores
+import { ResellerLoginPage } from '../pages/reseller/ResellerLoginPage';
+import { ResellerCatalogPage } from '../pages/reseller/ResellerCatalogPage';
 
 // Admin Pages
 import { LoginPage } from '../pages/admin/LoginPage';
@@ -24,6 +29,7 @@ import { AnalyticsPage } from '../pages/admin/AnalyticsPage';
 import { WorksAdminPage } from '../pages/admin/WorksAdminPage';
 import { WorksNewPage } from '../pages/admin/WorksNewPage';
 import { HomeAdminPage } from '../pages/admin/HomeAdminPage';
+import { ResellersAdminPage } from '../pages/admin/ResellersAdminPage';
 
 export const router = createBrowserRouter([
   // Public Site routes
@@ -37,6 +43,15 @@ export const router = createBrowserRouter([
       { path: 'carrito', element: <CartPage /> },
       { path: 'trabajos', element: <WorksPage /> },
       { path: 'contacto', element: <ContactPage /> },
+    ],
+  },
+  // Sección de revendedores: catálogo mayorista con su propio carrito
+  {
+    path: '/revendedores',
+    element: <ResellerLayout />,
+    children: [
+      { index: true, element: <ResellerCatalogPage /> },
+      { path: 'ingresar', element: <ResellerLoginPage /> },
     ],
   },
   // Admin Login route
@@ -62,6 +77,7 @@ export const router = createBrowserRouter([
       { path: 'empresa', element: <CompanyAdminPage /> },
       { path: 'whatsapp', element: <WhatsAppAdminPage /> },
       { path: 'usuarios', element: <UsersAdminPage /> },
+      { path: 'revendedores', element: <ResellersAdminPage /> },
     ],
   },
 ]);

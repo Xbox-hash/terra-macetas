@@ -17,6 +17,8 @@ public interface IPasswordService
 {
     string Hash(AdminUser user, string password);
     PasswordCheck Verify(AdminUser user, string password);
+    string Hash(Reseller reseller, string password);
+    PasswordCheck Verify(Reseller reseller, string password);
 }
 
 /// <summary>
@@ -46,6 +48,26 @@ public class PasswordService : IPasswordService
         }
 
         return _hasher.VerifyHashedPassword(user, user.PasswordHash, password) switch
+        {
+            PasswordVerificationResult.Success => PasswordCheck.Valid,
+            PasswordVerificationResult.SuccessRehashNeeded => PasswordCheck.ValidNeedsRehash,
+            _ => PasswordCheck.Invalid
+        };
+    }
+
+    // Revendedores: mismo algoritmo (PBKDF2 + salt); no tienen contraseñas en el formato viejo.
+    private readonly PasswordHasher<Reseller> _resellerHasher = new();
+
+    public string Hash(Reseller reseller, string password) => _resellerHasher.HashPassword(reseller, password);
+
+    public PasswordCheck Verify(Reseller reseller, string password)
+    {
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(reseller.PasswordHash))
+        {
+            return PasswordCheck.Invalid;
+        }
+
+        return _resellerHasher.VerifyHashedPassword(reseller, reseller.PasswordHash, password) switch
         {
             PasswordVerificationResult.Success => PasswordCheck.Valid,
             PasswordVerificationResult.SuccessRehashNeeded => PasswordCheck.ValidNeedsRehash,

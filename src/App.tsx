@@ -1,5 +1,6 @@
 ﻿import React from 'react';
 import { AuthProvider } from './contexts/AuthContext';
+import { ResellerProvider } from './contexts/ResellerContext';
 import { CartProvider } from './contexts/CartContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { CompanyProvider } from './contexts/CompanyContext';
@@ -9,11 +10,13 @@ export const App: React.FC = () => {
   return (
     <CompanyProvider>
       <AuthProvider>
-        <CartProvider>
-          <ToastProvider>
-            <AppRouter />
-          </ToastProvider>
-        </CartProvider>
+        <ResellerProvider>
+          <CartProvider>
+            <ToastProvider>
+              <AppRouter />
+            </ToastProvider>
+          </CartProvider>
+        </ResellerProvider>
       </AuthProvider>
     </CompanyProvider>
   );
