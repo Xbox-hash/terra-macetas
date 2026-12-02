@@ -16,6 +16,9 @@ public static class DbInitializer
         // Asegurar que las columnas añadidas existan en tablas ya creadas
         await EnsureColumnsExistAsync(context);
 
+        // Columnas que se agrandaron después de crear la tabla
+        await WidenColumnsAsync(context);
+
         if (env != null)
         {
             await MigrateBase64ImagesToFilesAsync(context, env);
@@ -57,7 +60,7 @@ public static class DbInitializer
                             [ClientName] NVARCHAR(150) NULL,
                             [ShowClientName] BIT NOT NULL DEFAULT 1,
                             [City] NVARCHAR(120) NULL,
-                            [Description] NVARCHAR(1000) NULL,
+                            [Description] NVARCHAR(4000) NULL,
                             [ProductId] NVARCHAR(100) NULL,
                             [Active] BIT NOT NULL DEFAULT 1,
                             [Featured] BIT NOT NULL DEFAULT 0,
@@ -134,6 +137,33 @@ public static class DbInitializer
         catch (Exception ex)
         {
             Console.WriteLine($"[DbInitializer] Nota al verificar la tabla Resellers: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Agranda columnas de texto que quedaron cortas (solo SQL Server; en SQLite el texto no tiene largo).
+    /// Solo actúa si la columna es más chica que la nueva: nunca recorta datos.
+    /// </summary>
+    private static async Task WidenColumnsAsync(AppDbContext context)
+    {
+        if (!context.Database.IsSqlServer()) return;
+        try
+        {
+            // nvarchar(4000) ocupa 8000 bytes en sys.columns.max_length; -1 es NVARCHAR(MAX)
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF EXISTS (
+                    SELECT 1 FROM sys.columns
+                    WHERE object_id = OBJECT_ID(N'[dbo].[ClientWorks]') AND name = 'Description'
+                      AND max_length <> -1 AND max_length < 8000
+                )
+                BEGIN
+                    ALTER TABLE [dbo].[ClientWorks] ALTER COLUMN [Description] NVARCHAR(4000) NULL;
+                END
+            ");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DbInitializer] Nota al agrandar ClientWorks.Description: {ex.Message}");
         }
     }
 

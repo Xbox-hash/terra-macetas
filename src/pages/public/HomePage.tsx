@@ -41,15 +41,17 @@ export const HomePage: React.FC = () => {
   // Productos activos: dan las fotos que rotan en las tarjetas de líneas
   // (y completan el carrusel de portada si no tiene fotos propias)
   const [activeProducts, setActiveProducts] = useState<Product[]>([]);
-  // Trabajos destacados para el carrusel (si no hay destacados, los últimos cargados)
+  // Todos los trabajos activos para el carrusel: los destacados primero
   const [works, setWorks] = useState<ClientWork[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     workService.getAll().then((list) => {
       if (!isMounted) return;
-      const featured = list.filter((w) => w.featured);
-      setWorks((featured.length > 0 ? featured : list).slice(0, 8));
+      const ordenados = list
+        .filter((w) => w.images?.length)
+        .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+      setWorks(ordenados.slice(0, 12));
     });
     return () => {
       isMounted = false;

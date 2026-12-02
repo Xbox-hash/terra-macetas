@@ -8,6 +8,8 @@ import { ProductCard } from '../../components/public/ProductCard';
 import { OrderBar } from '../../components/public/OrderBar';
 import { LineTabs, splitLineName } from '../../components/public/LineTabs';
 import { precioMinimo } from '../../utils/precios';
+import { ColorFilter } from '../../components/public/ColorFilter';
+import { useColorTextures } from '../../hooks/useColorTextures';
 import { resellerService, ResellerSessionError } from '../../services/resellerService';
 import { useReseller } from '../../contexts/ResellerContext';
 
@@ -49,6 +51,7 @@ export const CatalogPage: React.FC<{ mode?: CatalogMode }> = ({ mode = 'store' }
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortBy>('featured');
+  const texturas = useColorTextures();
 
   useEffect(() => {
     let isMounted = true;
@@ -164,11 +167,8 @@ export const CatalogPage: React.FC<{ mode?: CatalogMode }> = ({ mode = 'store' }
   }, [lines, products, isReseller]);
 
   const activeLineObj = linesWithProducts.find((l) => l.id === selectedLineParam);
-  const activeColorObj = availableColors.find((c) => c.id === selectedColorParam);
   const hasFilters = selectedLineParam !== 'todas' || !!selectedColorParam || !!searchQuery.trim();
 
-  // Sin filtros, la primera pieza destacada ocupa el doble
-  const bigFirst = !hasFilters && sortBy === 'featured' && !!filteredProducts[0]?.featured && filteredProducts.length >= 4;
 
   const getLineName = (lineId: string) => lines.find((l) => l.id === lineId)?.name;
 
@@ -216,38 +216,8 @@ export const CatalogPage: React.FC<{ mode?: CatalogMode }> = ({ mode = 'store' }
 
       {/* Color, búsqueda y orden */}
       <div className="border-y border-[#E8E2D6] py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {(availableColors.length > 1 || !!selectedColorParam) ? (
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-[#7D8B7A] shrink-0">Color</span>
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 px-1" role="group" aria-label="Filtrar por color">
-              {availableColors.map((c) => {
-                const active = c.id === selectedColorParam;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleColorChange(c.id)}
-                    aria-pressed={active}
-                    aria-label={`${c.name} (${c.count})`}
-                    title={`${c.name} · ${c.count} ${c.count === 1 ? 'pieza' : 'piezas'}`}
-                    className={`w-6 h-6 rounded-full shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D3A2F] focus-visible:ring-offset-2 ${
-                      active ? 'ring-2 ring-[#2D3A2F] ring-offset-2 ring-offset-[#FAF8F5] scale-110' : 'ring-1 ring-black/15 hover:scale-110'
-                    }`}
-                    style={{ backgroundColor: c.hex }}
-                  />
-                );
-              })}
-            </div>
-            {activeColorObj && (
-              <button
-                type="button"
-                onClick={() => handleColorChange(activeColorObj.id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2D3A2F] bg-[#EDE7DC] rounded-full px-2.5 py-1 shrink-0 hover:bg-[#E2DACB]"
-              >
-                {activeColorObj.name} <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+        {availableColors.length > 1 || !!selectedColorParam ? (
+          <ColorFilter colors={availableColors} textures={texturas} selectedId={selectedColorParam} onSelect={handleColorChange} />
         ) : (
           <span />
         )}
@@ -317,17 +287,15 @@ export const CatalogPage: React.FC<{ mode?: CatalogMode }> = ({ mode = 'store' }
       ) : (
         <div key={viewKey} className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10">
           {filteredProducts.map((product, i) => {
-            const large = bigFirst && i === 0;
             return (
               <div
                 key={product.id}
-                className={`animate-fade-in-up ${large ? 'col-span-2 lg:row-span-2' : ''}`}
+                className="animate-fade-in-up"
                 style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
               >
                 <ProductCard
                   product={product}
                   lineName={getLineName(product.lineId)}
-                  large={large}
                   preferredColorId={selectedColorParam || undefined}
                   openCartAfterAdd={false}
                 />

@@ -35,7 +35,7 @@ const Words: React.FC<{ text: string; delay: number }> = ({ text, delay }) => (
     {text.split(' ').map((w, i) => (
       <React.Fragment key={i}>
         <span className="works-word">
-          <span style={{ animationDelay: `${delay + i * 60}ms` }}>{w}</span>
+          <span style={{ animationDelay: `${delay + i * 40}ms` }}>{w}</span>
         </span>{' '}
       </React.Fragment>
     ))}
@@ -74,7 +74,7 @@ const LayerContent: React.FC<{ slide: Slide; effect: WorksEffect; alt: string }>
 export const WorksShowcase: React.FC<WorksShowcaseProps> = ({
   works,
   effect = 'cortina',
-  intervalMs = 6000,
+  intervalMs = 4500,
   showProduct = true,
   imagesPerWork = 2,
   className = '',
@@ -128,10 +128,10 @@ export const WorksShowcase: React.FC<WorksShowcaseProps> = ({
 
     let last: Animation | undefined;
     if (effect === 'cortina') {
-      last = incoming.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], { duration: 1300, easing: EASE });
-      outgoing.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-14%)' }], { duration: 1300, easing: EASE, fill: 'forwards' });
+      last = incoming.animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], { duration: 750, easing: EASE });
+      outgoing.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-14%)' }], { duration: 750, easing: EASE, fill: 'forwards' });
     } else if (effect === 'circulo') {
-      const o = { duration: 1500, easing: 'cubic-bezier(.65,0,.35,1)' };
+      const o = { duration: 850, easing: 'cubic-bezier(.65,0,.35,1)' };
       last = incoming.animate([{ clipPath: 'circle(0% at 65% 60%)' }, { clipPath: 'circle(150% at 65% 60%)' }], o);
       outgoing.animate(
         [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(.88)', filter: 'brightness(.5)' }],
@@ -140,22 +140,22 @@ export const WorksShowcase: React.FC<WorksShowcaseProps> = ({
     } else if (effect === 'diagonal') {
       last = incoming.animate(
         [{ clipPath: 'polygon(120% 0,100% 0,100% 100%,140% 100%)' }, { clipPath: 'polygon(-40% 0,100% 0,100% 100%,-20% 100%)' }],
-        { duration: 1400, easing: EASE }
+        { duration: 800, easing: EASE }
       );
       outgoing.animate(
         [{ transform: 'translateX(0)', filter: 'brightness(1)' }, { transform: 'translateX(-10%)', filter: 'brightness(.6)' }],
-        { duration: 1400, easing: EASE, fill: 'forwards' }
+        { duration: 800, easing: EASE, fill: 'forwards' }
       );
     } else {
       incoming.querySelectorAll<HTMLElement>('[data-strip]').forEach((s, i) => {
         last = s.animate([{ transform: `translateY(${i % 2 ? '-100%' : '100%'})` }, { transform: 'none' }], {
-          duration: 950,
-          delay: i * 75,
+          duration: 600,
+          delay: i * 45,
           easing: EASE,
           fill: 'backwards',
         });
       });
-      outgoing.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.45)' }], { duration: 1300, fill: 'forwards' });
+      outgoing.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(.45)' }], { duration: 800, fill: 'forwards' });
     }
     if (last) last.onfinish = cleanup;
     else cleanup();
@@ -239,16 +239,16 @@ export const WorksShowcase: React.FC<WorksShowcaseProps> = ({
         aria-live="polite"
       >
         <div className="max-w-xl">
-          <span className="works-fade block text-[10px] sm:text-xs font-medium uppercase tracking-widest opacity-80 mb-1" style={{ animationDelay: '150ms' }}>
+          <span className="works-fade block text-[10px] sm:text-xs font-medium uppercase tracking-widest opacity-80 mb-1" style={{ animationDelay: '60ms' }}>
             {t.eyebrow}
           </span>
           <h3 className="font-serif text-2xl sm:text-4xl font-semibold leading-tight">
-            <Words text={t.title} delay={250} />
+            <Words text={t.title} delay={120} />
           </h3>
           {current.work.description && (
             <p
               className="works-fade text-xs sm:text-sm opacity-90 mt-2 leading-relaxed line-clamp-2"
-              style={{ animationDelay: `${480 + t.title.split(' ').length * 60}ms` }}
+              style={{ animationDelay: `${260 + t.title.split(' ').length * 40}ms` }}
             >
               {current.work.description}
             </p>
@@ -258,7 +258,7 @@ export const WorksShowcase: React.FC<WorksShowcaseProps> = ({
           <Link
             to={`/producto/${product.productId}`}
             className="works-chip shrink-0 self-start sm:self-auto inline-flex items-center gap-1.5 bg-white/95 text-[#222A21] text-xs font-semibold px-3.5 py-2 rounded-full hover:bg-white"
-            style={{ animationDelay: '750ms' }}
+            style={{ animationDelay: '400ms' }}
           >
             {product.productName} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
