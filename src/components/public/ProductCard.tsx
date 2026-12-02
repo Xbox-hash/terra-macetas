@@ -9,6 +9,7 @@ import { useSlideshow } from '../../hooks/useSlideshow';
 import { QuickView } from './QuickView';
 import { precioDeColor, rangoPrecios } from '../../utils/precios';
 import { useColorTextures } from '../../hooks/useColorTextures';
+import { useCart } from '../../contexts/CartContext';
 
 interface ProductCardProps {
   product: Product;
@@ -33,6 +34,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const [quickOpen, setQuickOpen] = useState(false);
   const texturas = useColorTextures();
+  // En la sección de revendedores no se abre la ficha pública (muestra el precio al público):
+  // la foto y el nombre abren la vista rápida.
+  const { channel } = useCart();
+  const linkToDetail = channel === 'store';
 
   const slides = useMemo(() => {
     const s = buildProductSlides(product);
@@ -84,16 +89,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div
         className={`relative overflow-hidden rounded-2xl bg-[#F1ECE3] ${large ? 'aspect-4/5 sm:aspect-auto sm:flex-1 sm:min-h-[420px]' : 'aspect-4/5'}`}
       >
-        <Link to={`/producto/${product.id}`} className="absolute inset-0 block" aria-label={product.name}>
-          <ImageStack
-            images={slides.map((s) => s.src)}
-            activeIndex={index}
-            alt={`${product.name}${activeSlide.color ? ` - ${activeSlide.color.name}` : ''}`}
-            className="transition-transform duration-[900ms] ease-out group-hover:scale-[1.04]"
-            fadeMs={600}
-            eager={large}
-          />
-        </Link>
+        {(() => {
+          const image = (
+            <ImageStack
+              images={slides.map((s) => s.src)}
+              activeIndex={index}
+              alt={`${product.name}${activeSlide.color ? ` - ${activeSlide.color.name}` : ''}`}
+              className="transition-transform duration-[900ms] ease-out group-hover:scale-[1.04]"
+              fadeMs={600}
+              eager={large}
+            />
+          );
+          return linkToDetail ? (
+            <Link to={`/producto/${product.id}`} className="absolute inset-0 block" aria-label={product.name}>
+              {image}
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setQuickOpen(true)} className="absolute inset-0 block w-full cursor-pointer" aria-label={product.name}>
+              {image}
+            </button>
+          );
+        })()}
 
         {product.featured && (
           <span className="absolute top-3 left-3 z-10 bg-[#2D3A2F]/90 backdrop-blur-xs text-[#FAF8F5] text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-full pointer-events-none">
@@ -128,15 +144,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-widest text-[#7D8B7A] line-clamp-1">{lineName}</span>
         )}
         <div className="flex items-baseline justify-between gap-3">
-          <Link to={`/producto/${product.id}`} className="min-w-0">
-            <h3
-              className={`font-serif font-semibold text-[#2D3A2F] group-hover:text-[#4A5D4E] transition-colors line-clamp-2 leading-tight ${
-                large ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
-              }`}
-            >
-              {product.name}
-            </h3>
-          </Link>
+          {(() => {
+            const title = (
+              <h3
+                className={`font-serif font-semibold text-[#2D3A2F] group-hover:text-[#4A5D4E] transition-colors line-clamp-2 leading-tight ${
+                  large ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+                }`}
+              >
+                {product.name}
+              </h3>
+            );
+            return linkToDetail ? (
+              <Link to={`/producto/${product.id}`} className="min-w-0">
+                {title}
+              </Link>
+            ) : (
+              <button type="button" onClick={() => setQuickOpen(true)} className="min-w-0 text-left cursor-pointer">
+                {title}
+              </button>
+            );
+          })()}
           <span className="hidden sm:inline text-sm font-bold text-[#2D3A2F] tabular-nums shrink-0">{textoPrecio}</span>
         </div>
         <span className="sm:hidden text-sm font-bold text-[#2D3A2F] tabular-nums">{textoPrecio}</span>

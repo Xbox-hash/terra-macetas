@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<PotColor> PotColors => Set<PotColor>();
     public DbSet<ClientWork> ClientWorks => Set<ClientWork>();
+    public DbSet<Reseller> Resellers => Set<Reseller>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +38,7 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Price).HasPrecision(18, 2);
+            entity.Property(e => e.WholesalePrice).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<CompanyConfig>(entity =>
@@ -65,6 +67,12 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ClientWork>(entity =>
         {
             entity.HasKey(e => e.Id);
+        });
+
+        modelBuilder.Entity<Reseller>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Username).IsUnique();
         });
     }
 }

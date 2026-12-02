@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShoppingBag, Sparkles, CheckCircle2, MessageCircle, MapPin, User, Phone } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
@@ -7,6 +7,8 @@ import { useCart } from '../../contexts/CartContext';
 import { formatPrice } from '../../utils';
 import { orderService } from '../../services/orderService';
 import { precioDeColor } from '../../utils/precios';
+import { useReseller } from '../../contexts/ResellerContext';
+import { resellerService, ResellerSessionError } from '../../services/resellerService';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -15,11 +17,23 @@ interface CheckoutModalProps {
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
   const { config } = useCompany();
-  const { items, totalAmount, clearCart, closeCartDrawer } = useCart();
+  const { items, totalAmount, clearCart, closeCartDrawer, channel } = useCart();
+  const { reseller, sessionEnded } = useReseller();
+  const isReseller = channel === 'reseller';
+  // Revendedor: el nombre sale de la cuenta (no se edita); teléfono y ciudad vienen cargados
+  const resellerName = reseller ? (reseller.businessName ? `${reseller.businessName} (${reseller.name})` : reseller.name) : '';
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!isOpen || !isReseller || !reseller) return;
+    setName(resellerName);
+    setPhone((prev) => prev || reseller.phone || '');
+    setCity((prev) => prev || reseller.city || '');
+  }, [isOpen, isReseller, reseller, resellerName]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
@@ -33,25 +47,36 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose })
     if (!name.trim() || !phone.trim() || !city.trim()) return;
 
     setIsSubmitting(true);
+    setErrorMsg('');
     try {
       const fullNote = `Ciudad: ${city.trim()}`;
 
-      // 1. Guardar el pedido en la base de datos SQL Server
-      const createdOrder = await orderService.createOrder({
-        customerName: name.trim(),
-        customerPhone: phone.trim(),
-        customerCity: city.trim(),
-        notes: fullNote,
-        total: totalAmount,
-        items,
-      });
+      // 1. Guardar el pedido en la base de datos (revendedores: con precio mayorista, lo calcula el servidor)
+      const createdOrder = isReseller
+        ? await resellerService.createOrder({
+            customerPhone: phone.trim(),
+            customerCity: city.trim(),
+            notes: fullNote,
+            items,
+          })
+        : await orderService.createOrder({
+            customerName: name.trim(),
+            customerPhone: phone.trim(),
+            customerCity: city.trim(),
+            notes: fullNote,
+            total: totalAmount,
+            items,
+          });
 
       const orderId = createdOrder.id || `ORD-${Date.now().toString().slice(-6)}`;
       setOrderNumber(orderId);
 
       // 2. Preparar el mensaje de WhatsApp estructurado: Orden, Cliente, Ciudad, Detalles con Precio
-      let message = `🌿 *¡Hola ${config.storeName || 'TERRA MACETAS'}! Quiero realizar el siguiente pedido:*\n\n`;
+      let message = isReseller
+        ? `🌿 *¡Hola ${config.storeName || 'TERRA MACETAS'}! Soy revendedor y quiero realizar el siguiente pedido:*\n\n`
+        : `🌿 *¡Hola ${config.storeName || 'TERRA MACETAS'}! Quiero realizar el siguiente pedido:*\n\n`;
       message += `🔖 *Orden:* #${orderId}\n`;
+      if (isReseller) message += `🏷️ *Tipo:* Revendedor (precio mayorista)\n`;
       message += `👤 *Cliente:* ${name.trim()}\n`;
       message += `📱 *Teléfono:* ${phone.trim()}\n`;
       message += `📍 *Ciudad:* ${city.trim()}\n\n`;
@@ -66,7 +91,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose })
       });
 
       message += `━━━━━━━━━━━━━━━━━━━━\n`;
-      message += `💰 *TOTAL A ABONAR: ${formatPrice(totalAmount)}*\n\n`;
+      // Revendedor: el total registrado es el que calculó el servidor
+      message += `💰 *TOTAL A ABONAR: ${formatPrice(isReseller ? createdOrder.total : totalAmount)}*\n\n`;
       message += `Quedo a la espera de su confirmación para coordinar el pago y el envío. ¡Muchas gracias!`;
 
       // 3. Limpiar carrito y mostrar confirmación automática
@@ -76,6 +102,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose })
       setOrderSuccess(true);
     } catch (error) {
       console.error('Error al procesar pedido', error);
+      if (error instanceof ResellerSessionError) {
+        sessionEnded();
+        setErrorMsg(`${error.message} Tu carrito se conserva.`);
+      } else {
+        setErrorMsg(error instanceof Error && error.message ? error.message : 'No se pudo registrar el pedido. Probá de nuevo.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -213,7 +245,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose })
                 placeholder="Ej: Sofia Martínez"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-3 bg-white border border-[#D9D3C7] rounded-xl text-sm text-[#2D3A2F] placeholder-[#9AA598] transition-colors focus:outline-none focus:ring-2 focus:ring-[#2D3A2F] focus:border-transparent"
+                readOnly={isReseller}
+                className="w-full px-3.5 py-3 bg-white read-only:bg-[#F4F0E8] read-only:text-[#5C6A5A] border border-[#D9D3C7] rounded-xl text-sm text-[#2D3A2F] placeholder-[#9AA598] transition-colors focus:outline-none focus:ring-2 focus:ring-[#2D3A2F] focus:border-transparent"
               />
             </div>
 
@@ -254,6 +287,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose })
               />
             </div>
           </div>
+
+          {errorMsg && (
+            <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5 text-left">
+              {errorMsg}
+            </p>
+          )}
 
           {/* Acciones */}
           <div className="pt-3 border-t border-[#EAE4D7] space-y-2.5">

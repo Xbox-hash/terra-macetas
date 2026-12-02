@@ -11,6 +11,7 @@ import {
   Building2,
   MessageCircle,
   Users,
+  Store,
   ExternalLink,
   LogOut,
   Layers,
@@ -51,6 +52,7 @@ const MORE_ITEMS: Item[] = [
   { label: 'Datos de la empresa', help: 'Logo, portada y contacto', path: '/admin/empresa', icon: Building2, perms: ['company'] },
   { label: 'WhatsApp y pedidos', help: 'Conexión y mensajes', path: '/admin/whatsapp', icon: MessageCircle, perms: ['company'] },
   { label: 'Usuarios y accesos', help: 'Quién entra al panel', path: '/admin/usuarios', icon: Users, perms: ['users'] },
+  { label: 'Revendedores', help: 'Cuentas con precio mayorista', path: '/admin/revendedores', icon: Store, perms: ['users'] },
 ];
 
 /** Lo que se despliega en "Crear". */

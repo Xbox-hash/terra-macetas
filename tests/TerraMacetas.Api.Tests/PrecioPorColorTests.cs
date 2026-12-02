@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using TerraMacetas.Api.DTOs;
 using TerraMacetas.Api.Models;
 using TerraMacetas.Api.Services;
@@ -86,23 +87,68 @@ public class PrecioPorColorTests : IClassFixture<TerraApiFactory>, IAsyncLifetim
 
     private static object Producto(params object[] colores) => new
     {
-        lineId = "line-test", name = "Vaso Botija", description = "x", price = 350_000,
+        lineId = "line-test", name = "Vaso Botija", description = "x",
         images = new[] { "/uploads/products/b.jpg" }, colors = colores, active = true
     };
 
     [Fact]
-    public async Task Los_precios_por_color_se_guardan_y_se_devuelven()
+    public async Task Los_precios_por_color_se_guardan_y_el_de_la_pieza_es_el_menor()
     {
         var res = await _client.PostAsJsonAsync("/api/products", Producto(
-            new { id = "oro", name = "Oro del Egipto", hex = "#876b40", price = 420_000 },
-            new { id = "negro", name = "Ónix", hex = "#000" }));
+            new { id = "oro", name = "Oro del Egipto", hex = "#876b40", price = 420_000, wholesalePrice = 300_000 },
+            new { id = "negro", name = "Ónix", hex = "#000", price = 380_000 }));
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
 
         var producto = await _client.GetFromJsonAsync<JsonElement>($"/api/products/{id}");
         var colores = producto.GetProperty("colors").EnumerateArray().ToList();
-        Assert.Equal(420_000m, colores.Single(c => c.GetProperty("id").GetString() == "oro").GetProperty("price").GetDecimal());
-        Assert.Equal(JsonValueKind.Null, colores.Single(c => c.GetProperty("id").GetString() == "negro").GetProperty("price").ValueKind);
+        var oro = colores.Single(c => c.GetProperty("id").GetString() == "oro");
+        var negro = colores.Single(c => c.GetProperty("id").GetString() == "negro");
+        Assert.Equal(420_000m, oro.GetProperty("price").GetDecimal());
+        Assert.Equal(300_000m, oro.GetProperty("wholesalePrice").GetDecimal());
+        Assert.Equal(380_000m, negro.GetProperty("price").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, negro.GetProperty("wholesalePrice").ValueKind);
+        Assert.Equal(380_000m, producto.GetProperty("price").GetDecimal()); // el menor de los colores
+
+        // La tienda (sin sesión) ve el precio de cada color pero nunca el mayorista
+        var publico = await _factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/products/{id}");
+        Assert.All(publico.GetProperty("colors").EnumerateArray(), c => Assert.Equal(JsonValueKind.Null, c.GetProperty("wholesalePrice").ValueKind));
+    }
+
+    [Fact]
+    public async Task Una_pieza_sin_colores_no_se_puede_guardar()
+    {
+        var res = await _client.PostAsJsonAsync("/api/products", Producto());
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Contains("al menos un color", (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Un_color_sin_precio_se_rechaza()
+    {
+        var res = await _client.PostAsJsonAsync("/api/products", Producto(new { id = "negro", name = "Ónix", hex = "#000" }));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Contains("Ónix", (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Los_colores_viejos_sin_precio_muestran_el_precio_general()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TerraMacetas.Api.Data.AppDbContext>();
+            if (await db.Products.FindAsync("prod-viejo") is null)
+            {
+                db.Products.Add(new Product
+                {
+                    Id = "prod-viejo", LineId = "line-test", Name = "Pieza vieja", Price = 200_000m, Active = true,
+                    ColorsJson = """[{"id":"gris","name":"Gris","hex":"#999"}]"""
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+        var producto = await _factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/products/prod-viejo");
+        Assert.Equal(200_000m, producto.GetProperty("colors")[0].GetProperty("price").GetDecimal());
     }
 
     [Fact]

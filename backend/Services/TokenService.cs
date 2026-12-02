@@ -11,6 +11,7 @@ namespace TerraMacetas.Api.Services;
 public interface ITokenService
 {
     (string Token, DateTime ExpiresAtUtc) CreateToken(AdminUser user, IEnumerable<string> permissions);
+    (string Token, DateTime ExpiresAtUtc) CreateResellerToken(Reseller reseller);
 }
 
 /// <summary>Genera el JWT que el panel /admin envía en el header Authorization.</summary>
@@ -45,6 +46,38 @@ public class TokenService : ITokenService
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,
             audience: _options.Audience,
+            claims: claims,
+            expires: expires,
+            signingCredentials: new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256));
+
+        return (new JwtSecurityTokenHandler().WriteToken(token), expires);
+    }
+
+    /// <summary>Nombre del esquema de autenticación de los revendedores (ver Program.cs).</summary>
+    public const string ResellerScheme = "Reseller";
+
+    /// <summary>Rol que llevan los tokens de revendedores.</summary>
+    public const string ResellerRole = "Reseller";
+
+    /// <summary>
+    /// Token de la sección de revendedores. Usa otra audiencia que el panel /admin,
+    /// así que no sirve para ningún endpoint del panel.
+    /// </summary>
+    public (string Token, DateTime ExpiresAtUtc) CreateResellerToken(Reseller reseller)
+    {
+        var expires = DateTime.UtcNow.AddDays(_options.ResellerExpiresDays);
+
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, reseller.Id),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(ClaimTypes.Name, reseller.Name),
+            new(ClaimTypes.Role, ResellerRole)
+        };
+
+        var token = new JwtSecurityToken(
+            issuer: _options.Issuer,
+            audience: _options.ResellerAudience,
             claims: claims,
             expires: expires,
             signingCredentials: new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256));
