@@ -48,8 +48,10 @@ export interface ProductColor {
   swatchImage?: string;
   description?: string;
   active?: boolean;
-  /** Precio propio de este color en el producto; vacío = usa el precio general. */
+  /** Precio de venta de la pieza en este color. */
   price?: number | null;
+  /** Precio mayorista en este color (solo lo ve el panel); vacío = no se ofrece a revendedores. */
+  wholesalePrice?: number | null;
   createdAt?: string;
 }
 

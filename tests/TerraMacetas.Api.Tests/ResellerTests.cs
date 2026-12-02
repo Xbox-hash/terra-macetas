@@ -38,7 +38,7 @@ public class ResellerTests : IClassFixture<TerraApiFactory>, IAsyncLifetime
                 db.Products.Add(new Product
                 {
                     Id = "prod-mayorista", LineId = "line-test", Name = "Maceta Mayorista", Price = 100_000m, WholesalePrice = 70_000m, Active = true,
-                    ColorsJson = """[{"id":"c1","name":"Blanco","hex":"#FFFFFF","price":120000}]"""
+                    ColorsJson = """[{"Id":"c1","Name":"Blanco","Hex":"#FFFFFF","Price":120000,"WholesalePrice":70000},{"Id":"c2","Name":"Negro","Hex":"#000000","Price":130000}]"""
                 });
                 db.Products.Add(new Product
                 {
@@ -180,8 +180,11 @@ public class ResellerTests : IClassFixture<TerraApiFactory>, IAsyncLifetime
 
         var mayorista = products.Single(p => p.GetProperty("id").GetString() == "prod-mayorista");
         Assert.Equal(70_000m, mayorista.GetProperty("price").GetDecimal());
-        // El precio por color no aplica a revendedores
-        Assert.All(mayorista.GetProperty("colors").EnumerateArray(), c => Assert.Equal(JsonValueKind.Null, c.GetProperty("price").ValueKind));
+        // Solo los colores con precio mayorista, y su "price" es el mayorista
+        var colores = mayorista.GetProperty("colors").EnumerateArray().ToList();
+        Assert.Single(colores);
+        Assert.Equal("Blanco", colores[0].GetProperty("name").GetString());
+        Assert.Equal(70_000m, colores[0].GetProperty("price").GetDecimal());
     }
 
     [Fact]
@@ -207,6 +210,17 @@ public class ResellerTests : IClassFixture<TerraApiFactory>, IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var saved = await db.Orders.SingleAsync(o => o.Id == order.GetProperty("id").GetString());
         Assert.Equal(account.GetProperty("id").GetString(), saved.ResellerId);
+    }
+
+    [Fact]
+    public async Task Un_color_sin_precio_mayorista_no_se_puede_pedir()
+    {
+        var (reseller, _) = await NewResellerAsync("color-sin-precio");
+        var response = await reseller.PostAsJsonAsync("/api/reseller/orders", new
+        {
+            items = new[] { new { productId = "prod-mayorista", productName = "Maceta Mayorista (Color: Negro)", price = 1, quantity = 1, subtotal = 1 } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -257,7 +271,8 @@ public class ResellerTests : IClassFixture<TerraApiFactory>, IAsyncLifetime
     {
         var response = await _admin.PostAsJsonAsync("/api/products", new
         {
-            lineId = "line-test", name = "Precio raro", price = 10_000, wholesalePrice = wholesale, active = true
+            lineId = "line-test", name = "Precio raro", active = true,
+            colors = new[] { new { id = "c1", name = "Blanco", hex = "#fff", price = 10_000, wholesalePrice = wholesale } }
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

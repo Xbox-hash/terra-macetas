@@ -114,8 +114,8 @@ public class ResellerController : ControllerBase
     }
 
     /// <summary>
-    /// Catálogo mayorista: solo productos activos con precio mayorista.
-    /// El campo "price" trae el precio mayorista (igual para todos los colores), así la tienda
+    /// Catálogo mayorista: solo productos activos con algún color con precio mayorista, y de cada
+    /// pieza solo esos colores. El "price" de cada color trae su precio mayorista, así la tienda
     /// muestra y calcula el carrito con el mismo código que usa para el público.
     /// </summary>
     [HttpGet("products")]
@@ -131,7 +131,7 @@ public class ResellerController : ControllerBase
             .ThenByDescending(p => p.CreatedAt)
             .ToListAsync();
 
-        return Ok(products.Select(ToWholesaleDto));
+        return Ok(products.Select(ToWholesaleDto).Where(p => p.Colors.Count > 0));
     }
 
     /// <summary>Pedido de un revendedor: se guarda con el precio mayorista calculado en el servidor.</summary>
@@ -190,10 +190,16 @@ public class ResellerController : ControllerBase
 
     private static ProductDto ToWholesaleDto(Product product)
     {
-        var dto = ProductsController.MapToDto(product, isList: true);
-        dto.Price = product.WholesalePrice!.Value;
-        // El precio mayorista es uno solo por producto: se ignoran los precios por color.
-        foreach (var color in dto.Colors) color.Price = null;
+        var dto = ProductsController.MapToDto(product, isList: true, includeWholesale: true);
+        // Solo los colores que se ofrecen a revendedores, con su precio mayorista como precio
+        dto.Colors = dto.Colors.Where(c => c.WholesalePrice is > 0).ToList();
+        foreach (var color in dto.Colors)
+        {
+            color.Price = color.WholesalePrice;
+            color.WholesalePrice = null;
+        }
+        dto.Price = dto.Colors.Count > 0 ? dto.Colors.Min(c => c.Price!.Value) : 0;
+        dto.WholesalePrice = null;
         return dto;
     }
 

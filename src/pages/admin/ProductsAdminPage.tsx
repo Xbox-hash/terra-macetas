@@ -50,9 +50,6 @@ export const ProductsAdminPage: React.FC = () => {
     name: '',
     lineId: '',
     description: '',
-    price: 0,
-    /** 0 = vacío: el producto no se ofrece a revendedores */
-    wholesalePrice: 0,
     images: [] as string[],
     dimensions: '',
     material: '',
@@ -77,12 +74,12 @@ export const ProductsAdminPage: React.FC = () => {
     }));
   };
 
-  // Precio propio de un color; vacío = usa el precio general del producto
-  const handleSetColorPrice = (colorId: string, value: string) => {
+  // Precios de cada color: el de venta (obligatorio) y el mayorista (vacío = ese color no se ofrece a revendedores)
+  const handleSetColorPrice = (colorId: string, campo: 'price' | 'wholesalePrice', value: string) => {
     const precio = value === '' ? null : Number(value);
     setFormData((prev) => ({
       ...prev,
-      colors: prev.colors.map((c) => (c.id === colorId ? { ...c, price: precio && precio > 0 ? precio : null } : c)),
+      colors: prev.colors.map((c) => (c.id === colorId ? { ...c, [campo]: precio && precio > 0 ? precio : null } : c)),
     }));
   };
 
@@ -184,8 +181,6 @@ export const ProductsAdminPage: React.FC = () => {
       lineId: lines[0]?.id || '',
       description: '',
       // Todo vacío: los ejemplos se ven como placeholder y no hay que borrarlos para escribir
-      price: 0,
-      wholesalePrice: 0,
       images: [],
       dimensions: '',
       material: '',
@@ -208,8 +203,6 @@ export const ProductsAdminPage: React.FC = () => {
       name: prod.name,
       lineId: prod.lineId,
       description: prod.description,
-      price: prod.price,
-      wholesalePrice: prod.wholesalePrice ?? 0,
       images: prod.images || [],
       dimensions: prod.dimensions || '',
       material: prod.material || '',
@@ -237,7 +230,6 @@ export const ProductsAdminPage: React.FC = () => {
           manufacturingTime: full.manufacturingTime || prev.manufacturingTime,
           instagramUrl: full.instagramUrl || prev.instagramUrl,
           detailPhotos: full.detailPhotos || prev.detailPhotos,
-          wholesalePrice: full.wholesalePrice ?? prev.wholesalePrice,
         }));
       }
     } catch {}
@@ -245,8 +237,18 @@ export const ProductsAdminPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || formData.price <= 0) {
-      showToast('Por favor completa el nombre y un precio válido.', 'error');
+    if (!formData.name.trim()) {
+      showToast('Completá el nombre de la pieza.', 'error');
+      return;
+    }
+    if (formData.colors.length === 0) {
+      showToast('Asigná al menos un color a la pieza, con su precio.', 'error');
+      return;
+    }
+    const sinPrecio = formData.colors.find((c) => !(c.price && c.price > 0));
+    if (sinPrecio) {
+      showToast(`Cargá el precio del color "${sinPrecio.name}".`, 'error');
+      document.getElementById(`precio-color-${sinPrecio.id}`)?.focus();
       return;
     }
 
@@ -258,9 +260,8 @@ export const ProductsAdminPage: React.FC = () => {
         slug,
         lineId: formData.lineId,
         description: formData.description,
-        price: Number(formData.price),
-        // Vacío = no se ofrece a revendedores
-        wholesalePrice: formData.wholesalePrice > 0 ? Number(formData.wholesalePrice) : null,
+        // El precio de la pieza lo calcula el servidor: es el menor de sus colores
+        price: Math.min(...formData.colors.map((c) => c.price ?? 0)),
         images: formData.images.length > 0 ? formData.images : ['https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=1000&q=80'],
         dimensions: formData.dimensions,
         material: formData.material,
@@ -414,34 +415,6 @@ export const ProductsAdminPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div>
-                    <FormInput
-                      label="Precio general (Guaraníes ₲)"
-                      helperText="Se usa en los colores que no tengan un precio propio (más abajo, en cada color)."
-                      type="number"
-                      required
-                      min={1000}
-                      step={1000}
-                      placeholder="Ej: 50000"
-                      value={formData.price || ''}
-                      onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-                    />
-                  </div>
-
-                  <div>
-                    <FormInput
-                      id="product-wholesale-price"
-                      label="Precio mayorista (Guaraníes ₲)"
-                      helperText="Opcional. Lo ven solo los revendedores con cuenta, igual para todos los colores. Vacío = este producto no aparece en su catálogo."
-                      type="number"
-                      min={1000}
-                      step={1000}
-                      placeholder="Ej: 35000"
-                      value={formData.wholesalePrice || ''}
-                      onChange={(e) => setFormData({ ...formData, wholesalePrice: Number(e.target.value) })}
-                    />
-                  </div>
-
                   <div className="space-y-1.5 text-left">
                     <label className="block text-xs font-semibold uppercase tracking-wider text-[#475446]">
                       Descripción artesanal
@@ -574,7 +547,7 @@ export const ProductsAdminPage: React.FC = () => {
                   {formData.colors.length === 0 ? (
                     availableColors.length > 0 ? (
                       <div className="p-3.5 bg-[#FAF8F5] rounded-xl border border-[#E7E1D4] text-xs text-[#5D6B5C]">
-                        ℹ️ Selecciona arriba los colores de la paleta en los que se fabrica este producto.
+                        Elegí arriba al menos un color de la paleta: el precio de la pieza se carga en cada color.
                       </div>
                     ) : null
                   ) : (
@@ -583,10 +556,10 @@ export const ProductsAdminPage: React.FC = () => {
                         <div>
                           <h4 className="text-xs font-bold uppercase tracking-wider text-[#475446] flex items-center gap-2">
                             <Camera className="w-4 h-4 text-[#4A5D4E]" />
-                            Asignación de Fotografías por Variante de Color
+                            Precio y foto de cada color
                           </h4>
                           <p className="text-xs text-[#6E7B6C] mt-0.5">
-                            Para cada color, podés adjuntar la foto real de la maceta. El comprador la verá de inmediato al hacer clic en ese color.
+                            Cargá el precio de venta de cada color (obligatorio) y, si se ofrece a revendedores, su precio mayorista. La foto real es opcional.
                           </p>
                         </div>
                         <span className="text-xs font-bold text-[#3C6E3D] bg-[#E5F2E6] px-2.5 py-1 rounded-full shrink-0">
@@ -661,32 +634,43 @@ export const ProductsAdminPage: React.FC = () => {
                                 </div>
                               </div>
 
-                              {/* Precio de este color */}
-                              <div className="mt-3 flex items-center gap-2">
-                                <label htmlFor={`precio-color-${color.id}`} className="text-[11px] font-semibold text-[#475446] shrink-0">
-                                  Precio de este color
-                                </label>
-                                <input
-                                  id={`precio-color-${color.id}`}
-                                  type="number"
-                                  min={1000}
-                                  step={1000}
-                                  inputMode="numeric"
-                                  value={color.price ?? ''}
-                                  onChange={(e) => handleSetColorPrice(color.id, e.target.value)}
-                                  placeholder={formData.price ? `${formatPrice(formData.price)} (general)` : 'Igual al general'}
-                                  className="min-w-0 flex-1 px-2.5 py-1.5 bg-white border border-[#D9D3C7] rounded-lg text-xs text-[#2D3A2F] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2D3A2F]"
-                                />
-                                {color.price ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSetColorPrice(color.id, '')}
-                                    className="text-[11px] font-semibold text-[#4A5D4E] hover:underline shrink-0 cursor-pointer"
-                                    title="Volver al precio general"
-                                  >
-                                    Usar general
-                                  </button>
-                                ) : null}
+                              {/* Precios de este color: venta y mayorista */}
+                              <div className="mt-3 grid grid-cols-2 gap-2">
+                                <div className="space-y-1">
+                                  <label htmlFor={`precio-color-${color.id}`} className="block text-[11px] font-semibold text-[#475446]">
+                                    Precio <span className="text-rose-600">*</span>
+                                  </label>
+                                  <input
+                                    id={`precio-color-${color.id}`}
+                                    type="number"
+                                    min={1000}
+                                    step={1000}
+                                    inputMode="numeric"
+                                    required
+                                    value={color.price ?? ''}
+                                    onChange={(e) => handleSetColorPrice(color.id, 'price', e.target.value)}
+                                    placeholder="Ej: 350000"
+                                    className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs text-[#2D3A2F] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2D3A2F] ${
+                                      color.price ? 'border-[#D9D3C7]' : 'border-rose-300'
+                                    }`}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label htmlFor={`mayorista-color-${color.id}`} className="block text-[11px] font-semibold text-[#475446]">
+                                    Precio mayorista
+                                  </label>
+                                  <input
+                                    id={`mayorista-color-${color.id}`}
+                                    type="number"
+                                    min={1000}
+                                    step={1000}
+                                    inputMode="numeric"
+                                    value={color.wholesalePrice ?? ''}
+                                    onChange={(e) => handleSetColorPrice(color.id, 'wholesalePrice', e.target.value)}
+                                    placeholder="Vacío = no a revendedores"
+                                    className="w-full px-2.5 py-1.5 bg-white border border-[#D9D3C7] rounded-lg text-xs text-[#2D3A2F] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2D3A2F]"
+                                  />
+                                </div>
                               </div>
 
                               {/* Panel Desplegable para Asignar Foto */}
@@ -981,8 +965,10 @@ export const ProductsAdminPage: React.FC = () => {
                       </h4>
                       <p className="text-sm font-bold text-[#2D3A2F]">
                         {(() => {
-                          const r = rangoPrecios({ price: formData.price || 0, colors: formData.colors } as Product);
-                          return r.varia ? `desde ${formatPrice(r.min)}` : formatPrice(r.min);
+                          const precios = formData.colors.map((c) => c.price ?? 0).filter((p) => p > 0);
+                          if (precios.length === 0) return 'Sin precio';
+                          const min = Math.min(...precios);
+                          return Math.max(...precios) !== min ? `desde ${formatPrice(min)}` : formatPrice(min);
                         })()}
                       </p>
                       {formData.colors.length > 0 && (
@@ -1210,9 +1196,21 @@ export const ProductsAdminPage: React.FC = () => {
                             formatPrice(r.min)
                           );
                         })()}
-                        {!!product.wholesalePrice && (
-                          <span className="block text-[11px] font-semibold text-[#5E725F]" title="Precio para revendedores">
-                            Mayorista: {formatPrice(product.wholesalePrice)}
+                        {(() => {
+                          const mayoristas = (product.colors ?? []).map((c) => c.wholesalePrice ?? 0).filter((p) => p > 0);
+                          if (mayoristas.length === 0) return null;
+                          const min = Math.min(...mayoristas);
+                          const max = Math.max(...mayoristas);
+                          return (
+                            <span className="block text-[11px] font-semibold text-[#5E725F]" title="Precio para revendedores">
+                              Mayorista: {formatPrice(min)}
+                              {max !== min && ` – ${formatPrice(max)}`}
+                            </span>
+                          );
+                        })()}
+                        {(product.colors ?? []).length === 0 && (
+                          <span className="block text-[11px] font-semibold text-rose-700" title="Editala y asignale al menos un color con su precio">
+                            Sin colores: asignale uno
                           </span>
                         )}
                       </td>

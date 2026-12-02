@@ -89,16 +89,13 @@ public class ProductsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price <= 0)
+        if (string.IsNullOrWhiteSpace(dto.Name))
         {
-            return BadRequest(new { message = "El nombre y un precio válido son obligatorios" });
+            return BadRequest(new { message = "El nombre es obligatorio" });
         }
 
         var colorPriceError = ValidateColorPrices(dto.Colors);
         if (colorPriceError != null) return BadRequest(new { message = colorPriceError });
-
-        var wholesaleError = ValidateWholesalePrice(dto.WholesalePrice);
-        if (wholesaleError != null) return BadRequest(new { message = wholesaleError });
 
         var line = await _context.ProductLines.FindAsync(dto.LineId);
         if (line == null)
@@ -118,14 +115,14 @@ public class ProductsController : ControllerBase
             Name = dto.Name.Trim(),
             Slug = dto.Name.Trim().ToLower().Replace(" ", "-"),
             Description = dto.Description?.Trim() ?? string.Empty,
-            Price = dto.Price,
-            WholesalePrice = dto.WholesalePrice,
+            Price = MinPrice(dto.Colors!),
+            WholesalePrice = MinWholesalePrice(dto.Colors!),
             ImagesJson = JsonSerializer.Serialize(dto.Images ?? new List<string>()),
             Dimensions = dto.Dimensions?.Trim(),
             Material = dto.Material?.Trim(),
             Finish = dto.Finish?.Trim(),
             ManufacturingTime = dto.ManufacturingTime?.Trim(),
-            ColorsJson = JsonSerializer.Serialize(dto.Colors ?? new List<ProductColorDto>()),
+            ColorsJson = JsonSerializer.Serialize(dto.Colors),
             InstagramUrl = instagramUrl,
             DetailPhotosJson = JsonSerializer.Serialize(CleanDetailPhotos(dto.DetailPhotos)),
             Active = dto.Active,
@@ -152,8 +149,9 @@ public class ProductsController : ControllerBase
             return BadRequest(new { message = InstagramUrlError });
         }
 
-        var wholesaleError = ValidateWholesalePrice(dto.WholesalePrice);
-        if (wholesaleError != null) return BadRequest(new { message = wholesaleError });
+        // Los colores (con su precio) son obligatorios: el precio de la pieza sale de ellos
+        var colorPriceError = ValidateColorPrices(dto.Colors);
+        if (colorPriceError != null) return BadRequest(new { message = colorPriceError });
 
         if (product.LineId != dto.LineId)
         {
@@ -165,19 +163,14 @@ public class ProductsController : ControllerBase
         product.Name = dto.Name.Trim();
         product.Slug = dto.Name.Trim().ToLower().Replace(" ", "-");
         product.Description = dto.Description?.Trim() ?? string.Empty;
-        product.Price = dto.Price;
-        product.WholesalePrice = dto.WholesalePrice;
+        product.Price = MinPrice(dto.Colors!);
+        product.WholesalePrice = MinWholesalePrice(dto.Colors!);
         product.ImagesJson = JsonSerializer.Serialize(dto.Images ?? new List<string>());
         product.Dimensions = dto.Dimensions?.Trim();
         product.Material = dto.Material?.Trim();
         product.Finish = dto.Finish?.Trim();
         product.ManufacturingTime = dto.ManufacturingTime?.Trim();
-        if (dto.Colors != null)
-        {
-            var colorPriceError = ValidateColorPrices(dto.Colors);
-            if (colorPriceError != null) return BadRequest(new { message = colorPriceError });
-            product.ColorsJson = JsonSerializer.Serialize(dto.Colors);
-        }
+        product.ColorsJson = JsonSerializer.Serialize(dto.Colors);
         product.InstagramUrl = instagramUrl;
         if (dto.DetailPhotos != null) product.DetailPhotosJson = JsonSerializer.Serialize(CleanDetailPhotos(dto.DetailPhotos));
         product.Active = dto.Active;
@@ -265,18 +258,32 @@ public class ProductsController : ControllerBase
     /// </summary>
     private bool IsAdmin => User.Identity?.IsAuthenticated == true;
 
-    /// <summary>Precio mayorista: opcional (vacío = no se ofrece a revendedores), pero si se carga tiene que ser mayor que cero.</summary>
-    public static string? ValidateWholesalePrice(decimal? wholesalePrice) =>
-        wholesalePrice is <= 0
-            ? "El precio mayorista tiene que ser mayor que cero (o dejalo vacío si el producto no se ofrece a revendedores)."
-            : null;
-
-    /// <summary>Precio por color: opcional, pero si se carga tiene que ser mayor que cero.</summary>
-    private static string? ValidateColorPrices(IEnumerable<ProductColorDto>? colors)
+    /// <summary>
+    /// Precios por color: la pieza tiene que tener al menos un color, cada color su precio de venta (> 0)
+    /// y, si se ofrece a revendedores, su precio mayorista (> 0; vacío = ese color no se ofrece a revendedores).
+    /// </summary>
+    public static string? ValidateColorPrices(IReadOnlyCollection<ProductColorDto>? colors)
     {
-        var invalid = colors?.FirstOrDefault(c => c.Price.HasValue && c.Price.Value <= 0);
-        return invalid == null ? null : $"El precio del color \"{invalid.Name}\" tiene que ser mayor que cero (o dejalo vacío para usar el precio general).";
+        if (colors is null || colors.Count == 0)
+            return "Asigná al menos un color a la pieza, con su precio.";
+
+        var sinPrecio = colors.FirstOrDefault(c => c.Price is not > 0);
+        if (sinPrecio != null)
+            return $"Cargá el precio del color \"{sinPrecio.Name}\" (tiene que ser mayor que cero).";
+
+        var mayoristaInvalido = colors.FirstOrDefault(c => c.WholesalePrice is <= 0);
+        if (mayoristaInvalido != null)
+            return $"El precio mayorista del color \"{mayoristaInvalido.Name}\" tiene que ser mayor que cero (o dejalo vacío si ese color no se ofrece a revendedores).";
+
+        return null;
     }
+
+    /// <summary>Precio de la pieza = el más bajo de sus colores (para ordenar y mostrar "desde").</summary>
+    public static decimal MinPrice(IEnumerable<ProductColorDto> colors) => colors.Min(c => c.Price!.Value);
+
+    /// <summary>Precio mayorista más bajo; null si ningún color se ofrece a revendedores.</summary>
+    public static decimal? MinWholesalePrice(IEnumerable<ProductColorDto> colors) =>
+        colors.Where(c => c.WholesalePrice is > 0).Select(c => c.WholesalePrice).Min();
 
     internal static ProductDto MapToDto(Product product, bool isList = false, bool includeWholesale = false)
     {
@@ -312,6 +319,14 @@ public class ProductsController : ControllerBase
         catch
         {
             detailPhotos = new List<ProductDetailPhotoDto>();
+        }
+
+        foreach (var c in colorsList)
+        {
+            // Datos viejos: los colores sin precio propio usaban el precio general de la pieza
+            if (c.Price is not > 0) c.Price = product.Price;
+            // El precio mayorista solo lo ve el panel /admin
+            if (!includeWholesale) c.WholesalePrice = null;
         }
 
         if (isList)
