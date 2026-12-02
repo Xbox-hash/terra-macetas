@@ -12,6 +12,13 @@ public class JwtOptions
     public string Issuer { get; set; } = "TerraMacetas.Api";
     public string Audience { get; set; } = "TerraMacetas.Admin";
     public int ExpiresHours { get; set; } = 8;
+
+    /// <summary>
+    /// Audiencia de los tokens de revendedores. Es distinta a la del panel: un token de revendedor
+    /// no sirve para /admin y uno de /admin no sirve para la sección de revendedores.
+    /// </summary>
+    public string ResellerAudience { get; set; } = "TerraMacetas.Reseller";
+    public int ResellerExpiresDays { get; set; } = 7;
 }
 
 /// <summary>

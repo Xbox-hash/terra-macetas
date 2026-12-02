@@ -24,7 +24,10 @@ public class ClientWork
     [MaxLength(120)]
     public string? City { get; set; }
 
-    [MaxLength(1000)]
+    /// <summary>Largo máximo de la descripción (las historias de cada proyecto son largas).</summary>
+    public const int DescriptionMaxLength = 4000;
+
+    [MaxLength(DescriptionMaxLength)]
     public string? Description { get; set; }
 
     /// <summary>Pieza usada en el trabajo (opcional). No es FK: si se borra el producto, el trabajo queda.</summary>

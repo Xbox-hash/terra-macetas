@@ -2,7 +2,12 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product, CartItem } from '../types';
 import { precioDeColor } from '../utils/precios';
 
+/** 'store' = tienda pública; 'reseller' = sección de revendedores (precio mayorista). */
+export type CartChannel = 'store' | 'reseller';
+
 interface CartContextType {
+  /** De qué catálogo es este carrito: cambia links, textos y a dónde se envía el pedido. */
+  channel: CartChannel;
   items: CartItem[];
   totalItems: number;
   totalAmount: number;
@@ -19,9 +24,16 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = 'terra_cart_items';
 
-export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface CartProviderProps {
+  children: React.ReactNode;
+  /** Revendedores usa un carrito aparte: nunca se mezclan precios mayoristas con los de la tienda. */
+  channel?: CartChannel;
+  storageKey?: string;
+}
+
+export const CartProvider: React.FC<CartProviderProps> = ({ children, channel = 'store', storageKey = CART_STORAGE_KEY }) => {
   const [items, setItems] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem(CART_STORAGE_KEY);
+    const saved = localStorage.getItem(storageKey);
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -35,8 +47,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    localStorage.setItem(storageKey, JSON.stringify(items));
+  }, [items, storageKey]);
 
   const addToCart = (product: Product, quantity = 1, selectedColor?: string) => {
     setItems((prevItems) => {
@@ -106,6 +118,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <CartContext.Provider
       value={{
+        channel,
         items,
         totalItems,
         totalAmount,

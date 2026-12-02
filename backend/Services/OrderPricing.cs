@@ -28,9 +28,14 @@ public static class OrderPricing
 
     private static readonly Regex ColorSuffix = new(@"\(Color:\s*([^)]{1,60})\)\s*$", RegexOptions.IgnoreCase);
 
+    /// <param name="wholesale">
+    /// true = pedido de un revendedor: se usa el precio mayorista del producto (igual para todos los colores)
+    /// y los productos sin precio mayorista se rechazan.
+    /// </param>
     public static Result<PricedOrder> Calculate(
         IReadOnlyCollection<OrderItemDto>? requestedItems,
-        IReadOnlyDictionary<string, Product> productsById)
+        IReadOnlyDictionary<string, Product> productsById,
+        bool wholesale = false)
     {
         if (requestedItems is null || requestedItems.Count == 0)
             return Result<PricedOrder>.Fail("El pedido no tiene productos.");
@@ -49,8 +54,19 @@ public static class OrderPricing
             if (!productsById.TryGetValue(item.ProductId, out var product) || !product.Active)
                 return Result<PricedOrder>.Fail("Uno de los productos ya no está disponible. Actualice el carrito e intente de nuevo.");
 
-            // Precio del color elegido (si tiene uno propio); si no, el precio general del producto
-            var unitPrice = UnitPrice(product, ColorName(item.ProductName));
+            // Revendedor: precio mayorista del color elegido. Tienda: precio del color elegido.
+            decimal unitPrice;
+            if (wholesale)
+            {
+                var mayorista = WholesaleUnitPrice(product, ColorName(item.ProductName));
+                if (mayorista is null)
+                    return Result<PricedOrder>.Fail("Uno de los productos ya no está disponible para revendedores en ese color. Actualice el carrito e intente de nuevo.");
+                unitPrice = mayorista.Value;
+            }
+            else
+            {
+                unitPrice = UnitPrice(product, ColorName(item.ProductName));
+            }
             var subtotal = unitPrice * item.Quantity;
             total += subtotal;
 
@@ -92,6 +108,28 @@ public static class OrderPricing
         {
             return product.Price;
         }
+    }
+
+    /// <summary>
+    /// Precio mayorista del color elegido, con los datos de la base. Si no vino color y la pieza
+    /// tiene un solo color con precio mayorista, se usa ese. null = no se ofrece a revendedores.
+    /// </summary>
+    public static decimal? WholesaleUnitPrice(Product product, string? colorName)
+    {
+        if (string.IsNullOrWhiteSpace(product.ColorsJson)) return null;
+        List<ProductColorDto>? colors;
+        try
+        {
+            colors = JsonSerializer.Deserialize<List<ProductColorDto>>(product.ColorsJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        var ofrecidos = colors?.Where(c => c.WholesalePrice is > 0).ToList() ?? new List<ProductColorDto>();
+        if (string.IsNullOrWhiteSpace(colorName))
+            return ofrecidos.Count == 1 ? ofrecidos[0].WholesalePrice : null;
+        return ofrecidos.FirstOrDefault(c => string.Equals(c.Name?.Trim(), colorName.Trim(), StringComparison.OrdinalIgnoreCase))?.WholesalePrice;
     }
 
     // El nombre sale de la base; del navegador solo se toma el color elegido, si vino.

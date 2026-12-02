@@ -137,7 +137,7 @@ public class WorksController : ControllerBase
         work.ClientName = Trim(dto.ClientName, 150);
         work.ShowClientName = dto.ShowClientName;
         work.City = Trim(dto.City, 120);
-        work.Description = Trim(dto.Description, 1000);
+        work.Description = Trim(dto.Description, ClientWork.DescriptionMaxLength);
         work.ProductId = string.IsNullOrWhiteSpace(dto.ProductId) ? null : dto.ProductId.Trim();
         work.Active = dto.Active;
         work.Featured = dto.Featured;

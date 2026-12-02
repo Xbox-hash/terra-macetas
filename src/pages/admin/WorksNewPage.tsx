@@ -275,7 +275,7 @@ export const WorksNewPage: React.FC = () => {
             <textarea
               id="nw-desc"
               rows={3}
-              maxLength={1000}
+              maxLength={4000}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Qué se hizo y dónde quedó."

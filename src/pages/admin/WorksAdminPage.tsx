@@ -309,7 +309,7 @@ export const WorksAdminPage: React.FC = () => {
               <textarea
                 id="work-desc"
                 rows={3}
-                maxLength={1000}
+                maxLength={4000}
                 placeholder="Qué se hizo y dónde quedó. Ej: Dos Tótem en gris perla a los lados de la entrada."
                 value={form.description ?? ''}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}

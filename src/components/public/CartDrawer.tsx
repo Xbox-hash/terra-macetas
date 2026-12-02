@@ -30,8 +30,12 @@ export const CartDrawer: React.FC = () => {
     updateQuantity,
     removeFromCart,
     clearCart,
+    channel,
   } = useCart();
   const { config } = useCompany();
+  // En revendedores los links vuelven al catálogo mayorista, nunca a la ficha pública
+  const catalogHref = channel === 'reseller' ? '/revendedores' : '/catalogo';
+  const productHref = (id: string) => (channel === 'reseller' ? '/revendedores' : `/producto/${id}`);
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
@@ -78,7 +82,7 @@ export const CartDrawer: React.FC = () => {
                     <p className="text-xs text-[#6F7B6D] max-w-xs mb-6">
                       Descubrí nuestras colecciones de autor y sumá diseño y distinción a tus espacios.
                     </p>
-                    <Link to="/catalogo" onClick={closeCartDrawer}>
+                    <Link to={catalogHref} onClick={closeCartDrawer}>
                       <Button variant="primary" size="sm">
                         Explorar Catálogo
                       </Button>
@@ -95,7 +99,7 @@ export const CartDrawer: React.FC = () => {
                         >
                           {/* Foto */}
                           <Link
-                            to={`/producto/${item.product.id}`}
+                            to={productHref(item.product.id)}
                             onClick={closeCartDrawer}
                             className="w-24 h-28 rounded-xl overflow-hidden bg-[#F1EDE5] border border-[#ECE6DB] shrink-0"
                           >
@@ -106,7 +110,7 @@ export const CartDrawer: React.FC = () => {
                           <div className="flex-1 min-w-0 flex flex-col">
                             <div className="flex items-start justify-between gap-3">
                               <Link
-                                to={`/producto/${item.product.id}`}
+                                to={productHref(item.product.id)}
                                 onClick={closeCartDrawer}
                                 className="font-serif text-lg leading-snug font-semibold text-[#2D3A2F] hover:text-[#4A5D4E] line-clamp-2"
                               >
@@ -195,14 +199,19 @@ export const CartDrawer: React.FC = () => {
                   </Button>
 
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <Link
-                      to="/carrito"
-                      onClick={closeCartDrawer}
-                      className="inline-flex items-center gap-1 text-[#2D3A2F] hover:text-[#4A5D4E] group"
-                    >
-                      Ver carrito completo
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
+                    {/* El carrito completo es de la tienda pública: los revendedores no lo ven */}
+                    {channel === 'store' ? (
+                      <Link
+                        to="/carrito"
+                        onClick={closeCartDrawer}
+                        className="inline-flex items-center gap-1 text-[#2D3A2F] hover:text-[#4A5D4E] group"
+                      >
+                        Ver carrito completo
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       onClick={clearCart}

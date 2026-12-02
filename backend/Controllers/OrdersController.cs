@@ -118,7 +118,11 @@ public class OrdersController : ControllerBase
             ItemsJson = JsonSerializer.Serialize(pricing.Value.Items),
             Status = "Pendiente",
             PaymentStatus = "Pendiente",
-            Channel = string.IsNullOrWhiteSpace(dto.Channel) ? "WhatsApp" : dto.Channel,
+            // El canal "Revendedor" solo lo asigna ResellerController (precio mayorista); acá no se acepta.
+            Channel = string.IsNullOrWhiteSpace(dto.Channel)
+                      || string.Equals(dto.Channel.Trim(), ResellerController.Channel, StringComparison.OrdinalIgnoreCase)
+                ? "WhatsApp"
+                : dto.Channel,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -199,7 +203,7 @@ public class OrdersController : ControllerBase
         return match.Success ? match.Groups[1].Value.Trim() : null;
     }
 
-    private static OrderDto MapToDto(Order o)
+    internal static OrderDto MapToDto(Order o)
     {
         List<OrderItemDto> items;
         try

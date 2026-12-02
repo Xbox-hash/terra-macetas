@@ -89,9 +89,14 @@ public class EvolutionWhatsAppService : IWhatsAppNotificationService
         var cleanNotes = CleanNotesWithoutCity(order.Notes);
 
         var businessMessage = new StringBuilder();
-        businessMessage.AppendLine($"🪴 *¡NUEVO PEDIDO RECIBIDO EN LA WEB!*");
+        var isReseller = string.Equals(order.Channel, Controllers.ResellerController.Channel, StringComparison.OrdinalIgnoreCase);
+        businessMessage.AppendLine(isReseller
+            ? $"🪴 *¡NUEVO PEDIDO DE REVENDEDOR!*"
+            : $"🪴 *¡NUEVO PEDIDO RECIBIDO EN LA WEB!*");
         businessMessage.AppendLine($"━━━━━━━━━━━━━━━━━━━━");
         businessMessage.AppendLine($"🔖 *Orden:* #{order.Id}");
+        if (isReseller)
+            businessMessage.AppendLine($"🏷️ *Tipo:* Revendedor (precio mayorista)");
         businessMessage.AppendLine($"👤 *Cliente:* {order.CustomerName}");
         if (!string.IsNullOrWhiteSpace(order.CustomerPhone))
             businessMessage.AppendLine($"📱 *Teléfono:* {order.CustomerPhone}");

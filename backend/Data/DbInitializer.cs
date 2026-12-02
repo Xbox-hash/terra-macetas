@@ -16,6 +16,9 @@ public static class DbInitializer
         // Asegurar que las columnas añadidas existan en tablas ya creadas
         await EnsureColumnsExistAsync(context);
 
+        // Columnas que se agrandaron después de crear la tabla
+        await WidenColumnsAsync(context);
+
         if (env != null)
         {
             await MigrateBase64ImagesToFilesAsync(context, env);
@@ -34,6 +37,8 @@ public static class DbInitializer
         ("Products", "DetailPhotosJson", "NVARCHAR(MAX)", "TEXT"),
         ("CompanyConfigs", "HeroImagesJson", "NVARCHAR(MAX)", "TEXT"),
         ("SiteVisits", "VisitorId", "NVARCHAR(64)", "TEXT"),
+        ("Products", "WholesalePrice", "DECIMAL(18,2)", "TEXT"),
+        ("Orders", "ResellerId", "NVARCHAR(50)", "TEXT"),
     };
 
     /// <summary>
@@ -55,7 +60,7 @@ public static class DbInitializer
                             [ClientName] NVARCHAR(150) NULL,
                             [ShowClientName] BIT NOT NULL DEFAULT 1,
                             [City] NVARCHAR(120) NULL,
-                            [Description] NVARCHAR(1000) NULL,
+                            [Description] NVARCHAR(4000) NULL,
                             [ProductId] NVARCHAR(100) NULL,
                             [Active] BIT NOT NULL DEFAULT 1,
                             [Featured] BIT NOT NULL DEFAULT 0,
@@ -87,6 +92,78 @@ public static class DbInitializer
         catch (Exception ex)
         {
             Console.WriteLine($"[DbInitializer] Nota al verificar la tabla ClientWorks: {ex.Message}");
+        }
+
+        try
+        {
+            if (context.Database.IsSqlServer())
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    IF OBJECT_ID(N'[dbo].[Resellers]', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE [dbo].[Resellers] (
+                            [Id] NVARCHAR(450) NOT NULL PRIMARY KEY,
+                            [Name] NVARCHAR(150) NOT NULL,
+                            [BusinessName] NVARCHAR(150) NULL,
+                            [Username] NVARCHAR(150) NOT NULL,
+                            [PasswordHash] NVARCHAR(MAX) NOT NULL,
+                            [Phone] NVARCHAR(50) NULL,
+                            [City] NVARCHAR(150) NULL,
+                            [Active] BIT NOT NULL DEFAULT 1,
+                            [CreatedAt] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+                        );
+                        CREATE UNIQUE INDEX [IX_Resellers_Username] ON [dbo].[Resellers] ([Username]);
+                    END
+                ");
+            }
+            else if (context.Database.IsSqlite())
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
+                    CREATE TABLE IF NOT EXISTS Resellers (
+                        Id TEXT NOT NULL PRIMARY KEY,
+                        Name TEXT NOT NULL,
+                        BusinessName TEXT NULL,
+                        Username TEXT NOT NULL,
+                        PasswordHash TEXT NOT NULL,
+                        Phone TEXT NULL,
+                        City TEXT NULL,
+                        Active INTEGER NOT NULL DEFAULT 1,
+                        CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    );
+                    CREATE UNIQUE INDEX IF NOT EXISTS IX_Resellers_Username ON Resellers (Username);
+                ");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DbInitializer] Nota al verificar la tabla Resellers: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Agranda columnas de texto que quedaron cortas (solo SQL Server; en SQLite el texto no tiene largo).
+    /// Solo actúa si la columna es más chica que la nueva: nunca recorta datos.
+    /// </summary>
+    private static async Task WidenColumnsAsync(AppDbContext context)
+    {
+        if (!context.Database.IsSqlServer()) return;
+        try
+        {
+            // nvarchar(4000) ocupa 8000 bytes en sys.columns.max_length; -1 es NVARCHAR(MAX)
+            await context.Database.ExecuteSqlRawAsync(@"
+                IF EXISTS (
+                    SELECT 1 FROM sys.columns
+                    WHERE object_id = OBJECT_ID(N'[dbo].[ClientWorks]') AND name = 'Description'
+                      AND max_length <> -1 AND max_length < 8000
+                )
+                BEGIN
+                    ALTER TABLE [dbo].[ClientWorks] ALTER COLUMN [Description] NVARCHAR(4000) NULL;
+                END
+            ");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DbInitializer] Nota al agrandar ClientWorks.Description: {ex.Message}");
         }
     }
 

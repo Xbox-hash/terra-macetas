@@ -80,6 +80,22 @@ builder.Services
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+    })
+    // Esquema aparte para la sección de revendedores: otra audiencia, así un token de
+    // revendedor nunca pasa la validación del panel /admin (esquema por defecto) y viceversa.
+    .AddJwtBearer(TokenService.ResellerScheme, options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.ResellerAudience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = signingKey,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -89,6 +105,10 @@ builder.Services.AddAuthorization(options =>
         .Build();
     options.AddPolicy("ManageUsers", policy =>
         policy.RequireClaim(TokenService.PermissionClaim, "users", "all"));
+    options.AddPolicy("Reseller", policy => policy
+        .AddAuthenticationSchemes(TokenService.ResellerScheme)
+        .RequireAuthenticatedUser()
+        .RequireRole(TokenService.ResellerRole));
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
