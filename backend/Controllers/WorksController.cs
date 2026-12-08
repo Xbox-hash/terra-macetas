@@ -128,6 +128,9 @@ public class WorksController : ControllerBase
         {
             return "La pieza elegida ya no existe.";
         }
+
+        if (!ProductsController.TryNormalizeInstagramUrl(dto.InstagramUrl, out _))
+            return ProductsController.InstagramUrlError;
         return null;
     }
 
@@ -139,6 +142,8 @@ public class WorksController : ControllerBase
         work.City = Trim(dto.City, 120);
         work.Description = Trim(dto.Description, ClientWork.DescriptionMaxLength);
         work.ProductId = string.IsNullOrWhiteSpace(dto.ProductId) ? null : dto.ProductId.Trim();
+        ProductsController.TryNormalizeInstagramUrl(dto.InstagramUrl, out var instagramUrl);
+        work.InstagramUrl = instagramUrl;
         work.Active = dto.Active;
         work.Featured = dto.Featured;
         work.SortOrder = dto.SortOrder;
@@ -194,6 +199,7 @@ public class WorksController : ControllerBase
             Description = w.Description,
             ProductId = productName != null ? w.ProductId : (IsAdmin ? w.ProductId : null),
             ProductName = productName,
+            InstagramUrl = w.InstagramUrl,
             Active = w.Active,
             Featured = w.Featured,
             SortOrder = w.SortOrder,
