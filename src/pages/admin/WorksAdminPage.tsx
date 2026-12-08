@@ -9,6 +9,7 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { FormInput } from '../../components/common/FormInput';
+import { InstagramIcon } from '../../components/common/InstagramIcon';
 import { ImageUploader } from '../../components/common/ImageUploader';
 import { useToast } from '../../contexts/ToastContext';
 import { posicionFoco } from '../../utils/encuadre';
@@ -23,6 +24,7 @@ const emptyForm: SaveClientWork = {
   city: '',
   description: '',
   productId: '',
+  instagramUrl: '',
   active: true,
   featured: false,
   sortOrder: 0,
@@ -94,6 +96,7 @@ export const WorksAdminPage: React.FC = () => {
       city: w.city ?? '',
       description: w.description ?? '',
       productId: w.productId ?? '',
+      instagramUrl: w.instagramUrl ?? '',
       active: w.active,
       featured: w.featured,
       sortOrder: w.sortOrder,
@@ -109,7 +112,7 @@ export const WorksAdminPage: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      const body = { ...form, productId: form.productId || null };
+      const body = { ...form, productId: form.productId || null, instagramUrl: form.instagramUrl?.trim() || null };
       if (editing) {
         await workService.update(editing.id, body);
         showToast('Trabajo actualizado.');
@@ -323,6 +326,21 @@ export const WorksAdminPage: React.FC = () => {
               </label>
               <SelectorPieza id="work-product" products={products} value={form.productId} onChange={(id) => setForm({ ...form, productId: id })} />
               <p className="text-[11px] text-[#6E7B6C]">Pone un botón hacia la ficha y muestra este trabajo en esa ficha.</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <FormInput
+                id="work-instagram"
+                label="Link de Instagram (opcional)"
+                placeholder="https://www.instagram.com/p/..."
+                maxLength={500}
+                value={form.instagramUrl ?? ''}
+                onChange={(e) => setForm({ ...form, instagramUrl: e.target.value })}
+              />
+              <p className="text-[11px] text-[#6E7B6C] flex items-center gap-1.5">
+                <InstagramIcon className="w-3.5 h-3.5 shrink-0" />
+                Copiá el link de la publicación (Compartir → Copiar enlace). En Trabajos aparece el botón "Ver en Instagram".
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

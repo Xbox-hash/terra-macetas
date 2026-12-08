@@ -147,6 +147,8 @@ export interface ClientWork {
   description?: string | null;
   productId?: string | null;
   productName?: string | null;
+  /** Publicación de Instagram con este trabajo. */
+  instagramUrl?: string | null;
   active: boolean;
   featured: boolean;
   sortOrder: number;

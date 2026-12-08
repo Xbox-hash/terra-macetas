@@ -207,7 +207,7 @@ public class ProductsController : ControllerBase
 
     private const int MaxDetailPhotos = 4;
     private const int MaxCaptionLength = 120;
-    private const string InstagramUrlError = "El link de Instagram tiene que ser una dirección de instagram.com (por ejemplo https://www.instagram.com/p/...)";
+    public const string InstagramUrlError = "El link de Instagram tiene que ser una dirección de instagram.com (por ejemplo https://www.instagram.com/p/...)";
 
     /// <summary>
     /// Acepta vacío (sin link) o un enlace de instagram.com, que se guarda siempre como https.

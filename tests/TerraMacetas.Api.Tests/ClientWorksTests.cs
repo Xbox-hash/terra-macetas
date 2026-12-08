@@ -87,6 +87,31 @@ public class ClientWorksTests : IClassFixture<TerraApiFactory>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task El_link_de_instagram_se_guarda_en_https_y_la_tienda_lo_recibe()
+    {
+        var created = await CreateAsync(new { images = new[] { "/uploads/works/ig.jpg" }, instagramUrl = " instagram.com/p/TRABAJO1/ ", active = true });
+        var id = created.GetProperty("id").GetString();
+        Assert.Equal("https://instagram.com/p/TRABAJO1/", created.GetProperty("instagramUrl").GetString());
+
+        var publicWork = await _visitor.GetFromJsonAsync<JsonElement>($"/api/works/{id}");
+        Assert.Equal("https://instagram.com/p/TRABAJO1/", publicWork.GetProperty("instagramUrl").GetString());
+
+        // Al borrar el link, el trabajo queda sin botón
+        var res = await _admin.PutAsJsonAsync($"/api/works/{id}", new { images = new[] { "/uploads/works/ig.jpg" }, instagramUrl = "", active = true });
+        res.EnsureSuccessStatusCode();
+        var after = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("instagramUrl").ValueKind);
+    }
+
+    [Fact]
+    public async Task Un_link_de_trabajo_que_no_es_de_instagram_se_rechaza()
+    {
+        var res = await _admin.PostAsJsonAsync("/api/works",
+            new { images = new[] { "/uploads/works/x.jpg" }, instagramUrl = "javascript:alert(1)" });
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
     public async Task Los_trabajos_ocultos_no_aparecen_en_la_tienda()
     {
         var created = await CreateAsync(new { images = new[] { "/uploads/works/oculto.jpg" }, clientName = "Oculto", active = false });

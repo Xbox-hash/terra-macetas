@@ -11,6 +11,7 @@ public class ClientWorkDto
     public string? Description { get; set; }
     public string? ProductId { get; set; }
     public string? ProductName { get; set; }
+    public string? InstagramUrl { get; set; }
     public bool Active { get; set; }
     public bool Featured { get; set; }
     public int SortOrder { get; set; }
@@ -25,6 +26,7 @@ public class SaveClientWorkDto
     public string? City { get; set; }
     public string? Description { get; set; }
     public string? ProductId { get; set; }
+    public string? InstagramUrl { get; set; }
     public bool Active { get; set; } = true;
     public bool Featured { get; set; }
     public int SortOrder { get; set; }

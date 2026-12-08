@@ -10,6 +10,7 @@ import { ImageUploader } from '../../components/common/ImageUploader';
 import { useToast } from '../../contexts/ToastContext';
 import { posicionFoco } from '../../utils/encuadre';
 import { SelectorPieza } from '../../components/admin/SelectorPieza';
+import { InstagramIcon } from '../../components/common/InstagramIcon';
 
 const MAX_IMAGES = 8;
 const STEPS = ['Fotos', 'Orden', 'Datos'] as const;
@@ -54,6 +55,7 @@ export const WorksNewPage: React.FC = () => {
     city: '',
     description: '',
     productId: '',
+    instagramUrl: '',
     showClientName: false,
     featured: false,
   });
@@ -98,6 +100,7 @@ export const WorksNewPage: React.FC = () => {
         city: form.city,
         description: form.description,
         productId: form.productId || null,
+        instagramUrl: form.instagramUrl.trim() || null,
         active,
         featured: form.featured,
         sortOrder: 0,
@@ -287,6 +290,25 @@ export const WorksNewPage: React.FC = () => {
               Pieza usada <span className="font-normal text-[#7E8B7D]">(opcional)</span>
             </label>
             <SelectorPieza id="nw-product" products={products} value={form.productId} onChange={(id) => setForm({ ...form, productId: id })} />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="nw-instagram" className="block text-xs font-semibold text-[#475446]">
+              Link de Instagram <span className="font-normal text-[#7E8B7D]">(opcional)</span>
+            </label>
+            <input
+              id="nw-instagram"
+              type="url"
+              inputMode="url"
+              maxLength={500}
+              value={form.instagramUrl}
+              onChange={(e) => setForm({ ...form, instagramUrl: e.target.value })}
+              placeholder="https://www.instagram.com/p/..."
+              className="w-full px-3.5 py-3 bg-white border border-[#D9D3C7] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2D3A2F]"
+            />
+            <p className="text-[11px] text-[#6F7B6D] flex items-center gap-1.5">
+              <InstagramIcon className="w-3.5 h-3.5 shrink-0" />
+              Compartir → Copiar enlace en la publicación.
+            </p>
           </div>
           <Toggle
             id="nw-show-name"
