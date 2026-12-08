@@ -39,6 +39,7 @@ public static class DbInitializer
         ("SiteVisits", "VisitorId", "NVARCHAR(64)", "TEXT"),
         ("Products", "WholesalePrice", "DECIMAL(18,2)", "TEXT"),
         ("Orders", "ResellerId", "NVARCHAR(50)", "TEXT"),
+        ("ClientWorks", "InstagramUrl", "NVARCHAR(500)", "TEXT"),
     };
 
     /// <summary>

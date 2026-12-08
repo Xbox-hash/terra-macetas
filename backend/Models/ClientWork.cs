@@ -34,6 +34,10 @@ public class ClientWork
     [MaxLength(100)]
     public string? ProductId { get; set; }
 
+    /// <summary>Publicación de Instagram con este trabajo (opcional).</summary>
+    [MaxLength(500)]
+    public string? InstagramUrl { get; set; }
+
     public bool Active { get; set; } = true;
 
     /// <summary>Los destacados se muestran en el carrusel del inicio.</summary>

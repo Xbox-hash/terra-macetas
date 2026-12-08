@@ -4,6 +4,7 @@ import { ArrowRight, Camera, ChevronLeft, ChevronRight, MapPin, X } from 'lucide
 import { ClientWork } from '../../types';
 import { workService, workTitle } from '../../services/workService';
 import { posicionFoco } from '../../utils/encuadre';
+import { InstagramIcon } from '../../components/common/InstagramIcon';
 
 const CACHE_KEY = 'terra_cached_works';
 
@@ -243,6 +244,16 @@ export const WorksPage: React.FC = () => {
                         {w.productName} <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     )}
+                    {w.instagramUrl && (
+                      <a
+                        href={w.instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C13584] hover:text-[#8134AF]"
+                      >
+                        <InstagramIcon className="w-3.5 h-3.5" /> Ver en Instagram
+                      </a>
+                    )}
                   </div>
                 </div>
               </article>
@@ -268,6 +279,18 @@ export const WorksPage: React.FC = () => {
               <span className="text-xs tabular-nums text-white/70">
                 {abierto.image + 1} / {abierto.work.images.length}
               </span>
+              {abierto.work.instagramUrl && (
+                <a
+                  href={abierto.work.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 p-2.5 sm:px-3.5 rounded-full bg-white/10 text-white text-xs font-semibold hover:bg-white/20"
+                  aria-label="Ver en Instagram"
+                >
+                  <InstagramIcon className="w-4 h-4" />
+                  <span className="hidden sm:inline">Ver en Instagram</span>
+                </a>
+              )}
               <button
                 ref={closeBtnRef}
                 type="button"
